@@ -38,7 +38,7 @@ for (const [w,h] of [[1362,834],[1280,800],[1920,1080],[1024,768]]) {
           assert.equal(first.y,y);
         }
         if (st.rings?.length) {
-          const maxRings = preset === 'rain-ripple' ? 18 : 8;
+          const maxRings = preset === 'rain-ripple' ? 28 : 8;
           assert.ok(st.rings.length <= maxRings && buf.every(Number.isFinite));
           if (st.rings.at(-1).age <= 1/30) events++;
         }
