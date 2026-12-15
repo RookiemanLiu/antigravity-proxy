@@ -3117,6 +3117,11 @@
     }
 
     if (preset === "ink-wash") {
+      // 右峰云谷常驻比翼丹顶双鹤（接管原画去静后的两只主鹤，一高一低振翅盘旋滑翔）
+      st.peakCranes = [
+        { cx: 0.858, cy: 0.304, rx: 0.068, ry: 0.038, speed: 0.21, phase: 1.12, size: 70, flapSpd: 3.6, flapPh: 0.0 },
+        { cx: 0.844, cy: 0.332, rx: 0.064, ry: 0.036, speed: 0.21, phase: 1.48, size: 64, flapSpd: 3.9, flapPh: 1.85 }
+      ];
       // 山谷流岚 + 远雁 + 飞瀑水珠 + 墨尘
       for (var i = 0; i < 3; i++) {
         st.items.push({ kind: "mist", x: w * (0.1 + i * 0.35), y: h * (0.58 + i * 0.08), vx: 4 + i * 5 + rnd() * 2, mw: (260 + rnd() * 140) * sc, mh: (46 + rnd() * 20) * sc, ph: rnd() * 6.28 });
@@ -3389,6 +3394,39 @@
       }
       // 预加载白鹤振翅透明精灵图集（sprites-birds.webp 下排 3 帧 192x128）
       var craneSheet = hasArt ? ensureSpriteSheet("birds") : null;
+      // 右峰云谷常驻比翼双鹤：在宝塔与右侧主峰之间优雅盘旋、拍翼拉升与顺风滑翔（零侵入中央正文）
+      if (hasArt && craneSheet && st.peakCranes) {
+        for (var pci = 0; pci < st.peakCranes.length; pci++) {
+          var pc = st.peakCranes[pci];
+          var angC = time * pc.speed + pc.phase;
+          var sinC = Math.sin(angC);
+          var cosC = Math.cos(angC);
+          var uC = pc.cx + cosC * pc.rx;
+          var vC = pc.cy - sinC * pc.ry * 0.72 + Math.sin(angC * 2 + pc.flapPh) * 0.011;
+          var duC = -sinC * pc.rx;
+          var dvC = -cosC * pc.ry * 0.72 + 2 * Math.cos(angC * 2 + pc.flapPh) * 0.011;
+          var pC = imgToScreen(uC, vC, w, h);
+          var facing = duC < 0 ? -1 : 1;
+          var depthK = 0.5 + 0.5 * sinC; // 近景(前弧) vs 远山(后弧)景深纵深
+          var crW = pc.size * sc * (0.88 + 0.16 * depthK);
+          var crH = crW * (128 / 192);
+          // 爬升段连续鼓翼拉升，平飞/缓降段间歇展翅滑翔
+          var climbing = dvC < -0.002;
+          var gliding = !climbing && Math.sin(time * 0.58 + pc.flapPh) > 0.22;
+          var flapWave = Math.sin(time * pc.flapSpd + pc.flapPh);
+          var crFrm = gliding ? 1 : (flapWave > 0.35 ? 0 : (flapWave < -0.35 ? 2 : 1));
+          var turnScale = Math.max(0.50, Math.min(1, Math.abs(duC) / 0.018));
+          var tilt = Math.max(-0.22, Math.min(0.22, (dvC / (Math.abs(duC) + 0.036)) * 0.25));
+          var crAlpha = (dark ? 0.84 : 0.94) * (0.76 + 0.24 * depthK) * (0.35 + 0.65 * readingAlpha(pC[0], pC[1], w, h));
+          g.save();
+          g.translate(pC[0], pC[1] + (gliding ? Math.sin(time * 1.4 + pc.flapPh) * 1.8 * sc : 0));
+          g.rotate(tilt * facing);
+          g.scale(facing * turnScale, 1);
+          g.globalAlpha = crAlpha;
+          g.drawImage(craneSheet, crFrm * 192, 128, 192, 128, -crW * 0.5, -crH * 0.5, crW, crH);
+          g.restore();
+        }
+      }
       for (var i = 0; i < st.items.length; i++) {
         var it = st.items[i];
         if (it.kind === "mist") {

@@ -27,8 +27,8 @@ INLINE_MAX_JS_BYTES = 450 * 1024
 
 
 def find_raw_file(preset: str, theme: str):
-    # 清池荷影优先使用已移除静态锦鲤的净底荷塘原画（Clean Plate），让游动的骨骼锦鲤与荷塘完美融合
-    candidates = [f"{preset}-clean-{theme}", f"{preset}-{theme}"] if preset == "ink-koi" else [f"{preset}-{theme}"]
+    # 若存在已移除静态主体的净底原画（Clean Plate，如清池荷影去静态锦鲤、淡墨山水卷去静态双鹤），优先采用以无缝融合动态精灵
+    candidates = [f"{preset}-clean-{theme}", f"{preset}-{theme}"]
     for stem in candidates:
         for ext in (".png", ".jpg", ".jpeg", ".webp"):
             p = os.path.join(RAW_DIR, f"{stem}{ext}")
