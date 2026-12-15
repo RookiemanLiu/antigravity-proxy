@@ -132,7 +132,8 @@ test("桌面桥独立鉴权、宿主身份、会话选择、生命周期与禁�
   assert.equal(reg.desktopOwnerPid, 60480);
   assert.equal(reg.port, p);
   const call = (route, opts = {}) => fetch("http://127.0.0.1:" + p + route, { method: opts.body ? "POST" : "GET", headers: { "x-agp-token": opts.token ?? reg.token, origin: opts.origin || "https://127.0.0.1:30000", "content-type": "application/json" }, body: opts.body && JSON.stringify(opts.body) });
-  assert.equal((await call("/v1/config", { origin: "http://127.0.0.1:30000" })).status, 403);
+  assert.equal((await call("/v1/config", { origin: "https://example.invalid" })).status, 403);
+  assert.equal((await call("/v1/config", { origin: "http://127.0.0.1:30000" })).status, 200);
   assert.equal((await call("/v1/config", { token: "wrong" })).status, 401);
   assert.equal((await call("/v1/config", { body: { clientTitleFields: [], titleFields: [] } })).status, 400);
   assert.equal((await call("/v1/config", { body: { clientTitleFields: [] } })).status, 200);

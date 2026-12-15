@@ -154,20 +154,23 @@ function loadHub(opts) {
   }
 }
 
-test("客户端钩子：主界面下发翻译与摘要；webview、非回环地址、http 页面一律不碰", () => {
+test("客户端钩子：主界面（https/http 回环）下发翻译与摘要；webview 与非回环地址一律不碰", () => {
   const home = setup({ bridges: [{ pid: process.pid, port: 51234 }, { pid: 999999, port: 1 }] });
   const hook = runHook(home);
   try {
     const hub = fakeWc("https://127.0.0.1:14119/");
+    const hubHttp = fakeWc("http://127.0.0.1:14079/");
     const others = [
       fakeWc("https://127.0.0.1:14119/", "webview"),
-      fakeWc("http://127.0.0.1:14119/"),
+      fakeWc("http://127.0.0.1:14079/", "webview"),
       fakeWc("https://example.com/"),
+      fakeWc("http://example.com/"),
       fakeWc("https://127.0.0.1.evil.com:1234/"),
     ];
-    for (const wc of [hub, ...others]) { hook.open(wc); hook.domReady(wc); }
+    for (const wc of [hub, hubHttp, ...others]) { hook.open(wc); hook.domReady(wc); }
     for (const wc of others) assert.equal(wc.executed.length, 0);
     assert.equal(hub.executed.length, 2);
+    assert.equal(hubHttp.executed.length, 2);
     const [i18n, summary] = hub.executed;
     assert.match(i18n, /start\(p\.dict,p\.opts\)/);
     assert.ok(i18n.includes("设置") && i18n.includes("/*CORE*/"));

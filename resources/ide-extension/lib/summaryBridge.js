@@ -193,9 +193,10 @@ class SummaryBridge {
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
-  /** IDE 与桌面均使用回环地址，但两个页面来源不能互写配置。 @param {string} origin */
+  /** IDE 仅使用 http 回环；桌面 2.39 及之前为 https、2.40 起为 http 回环，两者仍通过独立登记目录与随机令牌隔离。 @param {string} origin */
   acceptsOrigin(origin) {
-    return ORIGIN_RE.test(origin) && origin.startsWith(this.host === "desktop" ? "https:" : "http:");
+    if (!ORIGIN_RE.test(origin)) return false;
+    return this.host === "desktop" ? true : origin.startsWith("http:");
   }
 
   /** @param {http.IncomingMessage} req @param {number} [max] 请求体上限，默认 16 KB；提示词优化接口传 256 KB */
