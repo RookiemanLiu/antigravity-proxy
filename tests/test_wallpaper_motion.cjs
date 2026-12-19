@@ -65,6 +65,20 @@ for (const [w,h] of [[1362,834],[1280,800],[1920,1080],[1024,768]]) {
   }
 }
 
+// 头像与琴弦在不同裁切比例下都应留在窗口中，键入与发送光效都应自行结束。
+for (const [w,h] of [[1362,834],[1024,768],[800,1000],[1920,1080],[2560,1080]]) {
+  for (const dark of [false,true]) {
+    const st = buildFxState('star-symphony',w,h,dark);
+    const {ox,oy,sx,sy} = st.cover;
+    assert.ok(ox < 0.746 && ox + sx > 0.94 && oy < 0.19 && oy + sy > 0.62);
+    st.pulse = 1;
+    st.chord = 0;
+    for (let i=0;i<180;i++) renderFxFrame(g,st,1/30,i/30);
+    assert.equal(st.pulse,0);
+    assert.equal(st.chord,1);
+  }
+}
+
 const fallback = load('vector',null,-1,()=>null,()=>null,noop,noop,null,[1600,900],buf);
 for (const preset of ['rain-ripple','peach-blossom','ink-wash','ink-koi','bamboo-wind']) {
   const st = fallback.buildFxState(preset,1280,800,false);

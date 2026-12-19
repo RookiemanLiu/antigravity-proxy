@@ -1,5 +1,5 @@
 /**
- * 全皮肤配套背景壁纸引擎（内置全部 11 套皮肤专属画卷 + 皮肤自动联动 + 本地图片上传与跨重启持久化）
+ * 全皮肤配套背景壁纸引擎（内置全部 12 套皮肤专属画卷 + 皮肤自动联动 + 本地图片上传与跨重启持久化）
  *
  * 挂载入口：无缝整合进输入框右上角双星芒菜单（.agp-skin-menu），新增「动效皮肤 | 背景壁纸」标签页。
  * 持久化：
@@ -35,7 +35,8 @@
     { id: "first-snow", group: "nature", name: "雪霁松林", skinName: "初雪", swatch: "linear-gradient(150deg,#f5faff 0%,#8ebee8 58%,#4c77a6 100%)" },
     { id: "firefly", group: "nature", name: "夏夜萤林", skinName: "萤火", swatch: "linear-gradient(150deg,#e7fab8 0%,#52c49b 58%,#1e5c4a 100%)" },
     { id: "aurora", group: "nature", name: "极夜光幕", skinName: "极光呼吸", swatch: "conic-gradient(from 195deg,#38d9c0,#5e9bff,#a78bfa,#38d9c0)" },
-    // 西式与科幻（3 套）
+    // 西式与科幻（4 套）
+    { id: "star-symphony", group: "scifi", name: "伽罗·云端乐章", skinName: "伽罗·星穹交响", swatch: "linear-gradient(135deg,#101f54,#548ef1 46%,#def7ff 68%,#ecb761)" },
     { id: "halloween", group: "scifi", name: "月夜古堡", skinName: "万圣夜语", swatch: "linear-gradient(150deg,#f59e3d 0%,#8b5cf6 100%)" },
     { id: "matrix", group: "scifi", name: "母体终端", skinName: "矩阵代码雨", swatch: "linear-gradient(150deg,#0e2416 0%,#22c55e 65%,#b9ffd0 100%)" },
     { id: "cyberpunk", group: "scifi", name: "夜城天际线", skinName: "夜之城 2077", swatch: "linear-gradient(135deg,#00f0ff 0%,#fcee0a 52%,#ff2a85 100%)" }
@@ -49,6 +50,7 @@
     "ink-koi": 1,
     "bamboo-wind": 1,
     "peach-blossom": 1,
+    "star-symphony": 1,
     "rain-ripple": 1
   };
 
@@ -1115,7 +1117,7 @@
       state.enabled &&
       state.animated &&
       artInfo &&
-      ART_PRESET_SET[preset] &&
+      preset !== "star-symphony" && ART_PRESET_SET[preset] &&
       ensureGlEngine()
     );
     if (!wantGl) {
@@ -3063,7 +3065,7 @@
     g.restore();
   }
 
-  /* ---------------- 双层动静分离 · 全部 11 套壁纸专属轻量动态特效层（~30fps 省电节流） ---------------- */
+  /* ---------------- 双层动静分离 · 全部 12 套壁纸专属轻量动态特效层（~30fps 省电节流） ---------------- */
 
   // 正文宽度跟随输入卡片，两侧和上下留渐变过渡，侧栏收起后自动恢复。
   function readingAlpha(x, y, w, h) {
@@ -3116,7 +3118,19 @@
       st.rings = [];
     }
 
-    if (preset === "ink-wash") {
+    if (preset === "star-symphony") {
+      st.chord = 1;
+      st.pulse = 0;
+      // 窄窗口优先保留右侧角色，超宽窗口优先保留脸和头饰。
+      st.cover = computeCoverUv(w, h, 1600, 900);
+      st.cover.ox = (1 - st.cover.sx) * 0.93;
+      st.cover.oy = (1 - st.cover.sy) * 0.20;
+      st.lamps = [[0.057, 0.58, 32], [0.076, 0.451, 22], [0.153, 0.461, 26], [0.122, 0.654, 18],
+        [0.819, 0.026, 27], [0.792, 0.176, 27], [0.930, 0.676, 33], [0.837, 0.317, 20]];
+      for (var s = 0; s < 30; s++) {
+        st.items.push({ x: (s % 2 ? 0.76 : 0.02) + rnd() * 0.22, phase: rnd(), speed: 0.022 + rnd() * 0.024 });
+      }
+    } else if (preset === "ink-wash") {
       // 右峰云谷常驻比翼丹顶双鹤（接管原画去静后的两只主鹤，一高一低振翅盘旋滑翔）
       st.peakCranes = [
         { cx: 0.858, cy: 0.304, rx: 0.068, ry: 0.038, speed: 0.21, phase: 1.12, size: 70, flapSpd: 3.6, flapPh: 0.0 },
@@ -3353,7 +3367,139 @@
     var hasArt = Boolean(artActiveSource && artActiveSource !== "vector");
     g.clearRect(0, 0, w, h);
 
-    if (p === "ink-wash") {
+    if (p === "star-symphony") {
+      var cover = st.cover;
+      var aw = w / cover.sx, ah = h / cover.sy;
+      var ox = -cover.ox * aw, oy = -cover.oy * ah;
+      var gold = dark ? "255,211,128" : "203,136,44";
+      var blue = dark ? "110,200,255" : "67,130,225";
+      var chord = Math.sin(Math.PI * st.chord);
+      st.chord = Math.min(1, st.chord + dt / 1.85);
+      g.save();
+      // 以 1600×900 原画坐标定位发丝、眼睑、指挥棒和裙纱，前景随同一裁切窗口移动。
+      g.save();
+      g.translate(ox, oy);
+      g.scale(aw / 1600, ah / 900);
+      var breath = Math.sin(time * 1.43);
+      var breeze = Math.sin(time * 1.15) * 8 + Math.sin(time * 2.3) * 2;
+      var pulse = st.pulse;
+      st.pulse = Math.max(0, pulse - dt * 1.85);
+      var tipX = dark ? 970 : 972, tipY = 129;
+      var goldLight = "255,224,152";
+      var strength = 0.32 + 0.68 * readingAlpha(ox + tipX * aw / 1600, oy + tipY * ah / 900, w, h);
+      drawGlowDot(g, tipX, tipY, 23 + pulse * 24 + 29 * chord, goldLight, strength * (0.57 + pulse + chord));
+      drawGlowDot(g, 1306, 300, 37 + breath * 7, "213,230,255", 0.12 + 0.06 * breath);
+      g.lineCap = "round";
+      for (var strand = 0; strand < 3; strand++) {
+        var wind = breeze * (1 + strand * 0.22);
+        g.strokeStyle = dark ? "rgba(166,201,255,0.55)" : "rgba(255,255,255,0.85)";
+        g.lineWidth = 0.75 + strand * 0.28;
+        g.beginPath();
+        g.moveTo(1227, 231 + strand * 2);
+        g.bezierCurveTo(1214, 260, 1163, 233 + wind, 1176 + wind, 214 + strand * 6);
+        g.bezierCurveTo(1195, 183 + wind, 1122 + wind, 189, 1141, 151 + wind);
+        g.stroke();
+        // 裙纱的内外缘使用不同振幅，前端固定在腰侧，末端随风起伏。
+        var drift = 17 * Math.sin(time * 1.09 + strand * 0.66);
+        var hem = 672 + strand * 63;
+        g.beginPath(); g.moveTo(1263, 424 + strand * 12);
+        g.bezierCurveTo(1109, 447, 1141, 546 + drift, 952, hem - 109 + wind);
+        g.bezierCurveTo(871, hem - 76 + drift, 870 + drift, hem + 33, 757, hem + wind);
+        g.bezierCurveTo(867, hem + 65, 891 + drift, hem - 72 + drift, 956, hem - 97 + wind);
+        g.bezierCurveTo(1160, 552 + drift, 1107, 458, 1263, 424 + strand * 12);
+        g.fillStyle = dark ? "rgba(115,171,255,0.115)" : "rgba(255,255,255,0.24)";
+        g.fill();
+        g.strokeStyle = dark ? "rgba(158,206,255,0.26)" : "rgba(255,255,255,0.52)";
+        g.stroke();
+      }
+      // 两版眼睛位置相差约一像素，按原画的倾角画闭眼时短暂可见的眼睑和睫毛。
+      var blinkTime = time % 13.7;
+      var blink = 1 - Math.min(1, Math.min(Math.abs(blinkTime - 2.75), Math.abs(blinkTime - 8.96)) / 0.115);
+      if (blink > 0) {
+        for (var eye = 0; eye < 2; eye++) {
+          g.save();
+          g.translate((eye ? 1250 : 1230) - (dark ? 1 : 0), eye ? 215.5 : 229.3);
+          g.rotate(-0.53);
+          g.globalAlpha = Math.min(1, blink * 1.8);
+          g.fillStyle = dark ? "#b4879f" : "#dfb6bf";
+          g.beginPath(); g.ellipse(0, -2 + blink * 1.45, 7.2, 4.2 * blink, 0, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = dark ? "#251a36" : "#603b50";
+          g.lineWidth = 1.5;
+          g.beginPath(); g.moveTo(-6, 0); g.quadraticCurveTo(0, -5 + blink * 10, 6.4, -0.2); g.stroke();
+          g.restore();
+        }
+      }
+      if (pulse > 0 || chord > 0.001) {
+        // 发送时，星屑从指挥棒出发，沿头饰上方的弧线飞向弓琴。
+        for (var ray = 0; ray < 9; ray++) {
+          var u = Math.max(0, Math.min(1, st.chord * 1.19 - ray * 0.023));
+          var ax = tipX + u * 501, ay = tipY + u * 182 - 161 * Math.sin(Math.PI * u);
+          drawGlowDot(g, ax, ay, ray ? 8 : 20, ray % 2 ? blue : goldLight, chord * (1 - ray / 10));
+          var a = time * 0.54 + ray * 0.698;
+          var distance = 5 + (1 - pulse) * (19 + ray % 3 * 8);
+          drawGlowDot(g, tipX + distance * Math.cos(a), tipY + distance * Math.sin(a), 4.3, goldLight, pulse * strength);
+        }
+      }
+      g.restore();
+      // 星仪上的行星沿金环运行，亮点与原画一起裁切。
+      var cx = ox + 0.882 * aw, cy = oy + 0.255 * ah;
+      var orbit = time * 0.26;
+      for (var planet = 0; planet < 3; planet++) {
+        var angle = orbit * (planet % 2 ? -1.24 : 1) + planet * 2.1;
+        var radius = (0.026 + planet * 0.017) * aw;
+        var x = cx + radius * Math.cos(angle), y = cy + radius * Math.sin(angle);
+        var opacity = readingAlpha(x, y, w, h);
+        g.globalAlpha = opacity;
+        drawGlowDot(g, x, y, (13 + chord * 12) * sc, gold, 0.92);
+        g.fillStyle = dark ? "#fff6c7" : "#fffdf1";
+        g.beginPath(); g.arc(x, y, (2.1 + chord * 1.4) * sc, 0, 6.2832); g.fill();
+        g.strokeStyle = "rgba(" + gold + ",0.68)";
+        g.lineWidth = 1.2 * sc;
+        g.beginPath(); g.arc(cx, cy, radius, angle - 0.37, angle); g.stroke();
+      }
+      // 尾柱到弦轴的光点，与输入框发送时的和弦同拍。
+      for (var string = 0; string < 4; string++) {
+        var phase = (time * 0.19 + string * 0.26 + st.chord * st.chord * (3 - 2 * st.chord)) % 1;
+        var sx = ox + (0.912 + 0.007 * phase + string * (0.0085 - phase * 0.004)) * aw;
+        var sy = oy + (0.605 - 0.263 * phase + string * 0.004) * ah;
+        g.globalAlpha = Math.sin(phase * Math.PI) * (0.4 + 0.6 * readingAlpha(sx, sy, w, h));
+        drawGlowDot(g, sx, sy, (18 + 20 * chord) * sc, string % 2 ? blue : gold, 0.85);
+        g.strokeStyle = dark ? "#fff4d0" : "#fff";
+        g.lineWidth = (1.25 + chord) * sc;
+        g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx - (0.007 - string * 0.004) * aw * 0.05, sy + ah * 0.013); g.stroke();
+      }
+      for (var iS = 0; iS < st.items.length; iS++) {
+        var spark = st.items[iS];
+        var v = (time * spark.speed + spark.phase) % 1;
+        var px = spark.x * w + Math.sin(v * 6.28 + iS) * 19 * sc;
+        var py = h * (1 - v);
+        if (Math.abs(px - (ox + aw * 0.776)) < aw * 0.042 && Math.abs(py - (oy + ah * 0.245)) < ah * 0.064) continue;
+        var twinkle = 0.5 + 0.5 * Math.sin(time * 1.6 + iS * 5);
+        g.globalAlpha = Math.sin(v * Math.PI) * readingAlpha(px, py, w, h) * (0.45 + 0.55 * twinkle);
+        g.fillStyle = g.strokeStyle = iS % 2 ? (dark ? "#ffdf9c" : "#bf8635") : (dark ? "#badaff" : "#4c84d6");
+        g.save();
+        g.translate(px, py);
+        g.scale(sc, sc);
+        if (iS % 5 === 0) {
+          g.rotate(0.2 * Math.cos(time + iS));
+          g.beginPath(); g.ellipse(0, 0, 4, 2.5, -0.46, 0, 6.2832); g.fill();
+          g.lineWidth = 1.35;
+          g.beginPath(); g.moveTo(3, 0); g.lineTo(3, -15); g.quadraticCurveTo(11, -10, 8, -7); g.stroke();
+        } else {
+          var r = (1.8 + twinkle * 3 + chord * 2);
+          g.beginPath(); g.moveTo(0, -r); g.lineTo(r * 0.38, 0); g.lineTo(0, r); g.lineTo(-r * 0.38, 0); g.fill();
+        }
+        g.restore();
+      }
+      g.globalAlpha = 1;
+      for (var liS = 0; liS < st.lamps.length; liS++) {
+        var light = st.lamps[liS];
+        var lx = ox + aw * light[0], ly = oy + ah * light[1];
+        var glow = 0.36 + 0.2 * Math.sin(time * 1.36 + liS * 1.8) + chord * 0.36;
+        drawGlowDot(g, lx, ly, light[2] * sc, liS % 2 ? blue : gold, glow * readingAlpha(lx, ly, w, h));
+      }
+      g.restore();
+    } else if (p === "ink-wash") {
       var cMist = dark ? "172,202,228" : "220,226,228";
       var cInk = dark ? "196,220,242" : "42,54,64";
       var cDrop = dark ? "226,242,255" : "255,253,248";
@@ -4583,7 +4729,7 @@
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     var preset = effectivePreset();
 
-    // 5 套中式壁纸优先加载超拟真高清工笔国画底图 + WebGL2 活山水局部形变层（静态模式退回零功耗 img）
+    // 交响主题使用原画与 Canvas 光效，中式原画另叠加 WebGL 局部形变。
     var artInfo = resolveChineseArt(preset, dark);
     if (artInfo && artImgEl) {
       canvasEl.classList.remove("show");
@@ -4592,6 +4738,7 @@
       var artFilter = artInfo.synthDark
         ? ((state.blur > 0 ? (filterCss + " ") : "") + "invert(0.89) hue-rotate(180deg) saturate(1.18) contrast(1.06) brightness(0.90)")
         : filterCss;
+      artImgEl.style.objectPosition = preset === "star-symphony" ? "93% 20%" : "";
       artImgEl.style.filter = artFilter;
       artImgEl.style.transform = blurScaleCss;
       artActiveKey = artInfo.key;
@@ -4974,7 +5121,7 @@
     }
     pane.appendChild(modeSeg);
 
-    // 6.5) 动态意境 vs 静态省电切换（内置 11 套画卷支持，切后台自动休眠）
+    // 6.5) 动态意境 vs 静态省电切换（内置 12 套画卷支持，切后台自动休眠）
     if (!(state.preset === "custom" && state.hasCustom)) {
       var animSeg = document.createElement("div");
       animSeg.className = "agp-wp-seg";
@@ -5176,6 +5323,14 @@
   listen(window, "focus", function () {
     winFocused = true;
     lastFxAt = 0;
+  });
+
+  listen(window, "agp-symphony-note", function () {
+    if (state.enabled && state.animated && fxState && fxState.preset === "star-symphony") fxState.pulse = 1;
+  });
+
+  listen(window, "agp-symphony-chord", function () {
+    if (state.enabled && state.animated && fxState && fxState.preset === "star-symphony") fxState.chord = 0;
   });
 
   // 窗口尺寸变化时节流重绘矢量画卷

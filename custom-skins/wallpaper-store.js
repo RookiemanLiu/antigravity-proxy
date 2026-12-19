@@ -18,12 +18,12 @@ const crypto = require("crypto");
 
 const PRESETS = [
   "follow",
-  "ink-wash", "ink-koi", "bamboo-wind", "peach-blossom", "rain-ripple",
+  "ink-wash", "ink-koi", "bamboo-wind", "peach-blossom", "rain-ripple", "star-symphony",
   "first-snow", "firefly", "aurora",
   "halloween", "matrix", "cyberpunk",
   "custom",
 ];
-const ART_PRESETS = ["ink-wash", "ink-koi", "bamboo-wind", "peach-blossom", "rain-ripple"];
+const ART_PRESETS = ["ink-wash", "ink-koi", "bamboo-wind", "peach-blossom", "rain-ripple", "star-symphony"];
 const ART_THEMES = ["light", "dark", "mask"];
 const SPRITE_SHEETS = ["koi", "nature", "birds"];
 const MODES = ["blend", "clear"];

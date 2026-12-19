@@ -1,16 +1,16 @@
 ﻿<#
 .SYNOPSIS
-    将自定义中式风输入框皮肤（4 套）与全皮肤配套背景壁纸引擎（内置全部 11 套皮肤专属画卷 + 皮肤联动 + 本地图片持久化）
+    将自定义输入框皮肤（5 套）与全皮肤配套背景壁纸引擎（内置全部 12 套皮肤专属画卷 + 皮肤联动 + 本地图片持久化）
     幂等合并到 Antigravity 桌面插件 antigravity-proxy-monitor。
 .DESCRIPTION
     管理 4 个插件文件（均支持重复运行幂等更新与 -Remove 一键无损还原）：
       1. shared/wallpaper-store.js  ：桌面数据桥壁纸本地持久化模块（仅桌面端，锁死存储目录 + 图片魔数校验 + Windows 写重试）
       2. shared/summaryBridge.js    ：挂载 /v1/wallpaper 与 /v1/wallpaper/image 路由（并巡检 2.40+ HTTP Origin 兼容性）
       3. media/summary-page.js      ：在 window.__agpSummary 上暴露受限 wallpaperFetch 代理（不外泄 token）
-      4. media/input-skins.js       ：合并 4 套中式皮肤 + 全 11 套皮肤专属画卷与本地自定义壁纸引擎
+      4. media/input-skins.js       ：合并 5 套自定义皮肤 + 全 12 套皮肤专属画卷与本地自定义壁纸引擎
     - 首次修改前自动备份原版文件至 %LOCALAPPDATA%\antigravity-proxy\local-patch-backup\；
     - 每个文件写入前均通过 node --check 语法校验与体积上限校验（< 1 MB），并原子替换；
-    - 合并完成后默认轻触 i18n-pref.json 的修改时间以触发主进程钩子热重注入（皮肤、11 套画卷与预览立即可用；
+    - 合并完成后默认轻触 i18n-pref.json 的修改时间以触发主进程钩子热重注入（皮肤、12 套画卷与预览立即可用；
       若需开启本地图片跨重启持久化保存，仅需重启一次 Antigravity 桌面版让后台插件加载新版 summaryBridge.js）。
 #>
 [CmdletBinding()]
@@ -217,7 +217,7 @@ if ($Remove) {
     $verRe = [regex]'const VERSION = "([^"]+)";'
     $verMatch = $verRe.Match($spClean)
     if (-not $verMatch.Success) { throw "在 summary-page.js 中未找到 const VERSION 声明" }
-    $verReplacement = 'const VERSION = "' + $verMatch.Groups[1].Value + '-wp3"; ' + $spVerTag
+    $verReplacement = 'const VERSION = "' + $verMatch.Groups[1].Value + '-wp4"; ' + $spVerTag
     $spNext = $spClean.Remove($verMatch.Index, $verMatch.Length).Insert($verMatch.Index, $verReplacement)
 
     # 3.1.5 精准锁定左下角「设置」锚点：防止左侧对话标题含「设置」（如规则设置指南）被误认导致账号条在列表中漂移
@@ -271,7 +271,7 @@ if ($Remove) {
     $apiCode = @'
     /* === AGP_CUSTOM_WALLPAPER_API_START === */
     wallpaperFetch: async (wpPath, opts = {}) => {
-      const WP_ALLOWED_RE = /^\/v1\/wallpaper(?:\/image|\/asset\?id=(?:(?:ink-wash|ink-koi|bamboo-wind|peach-blossom|rain-ripple)&theme=(?:light|dark|mask)|sprites&theme=(?:koi|nature|birds)))?$/;
+      const WP_ALLOWED_RE = /^\/v1\/wallpaper(?:\/image|\/asset\?id=(?:(?:ink-wash|ink-koi|bamboo-wind|peach-blossom|rain-ripple)&theme=(?:light|dark|mask)|star-symphony&theme=(?:light|dark)|sprites&theme=(?:koi|nature|birds)))?$/;
       if (typeof wpPath !== "string" || !WP_ALLOWED_RE.test(wpPath)) return { ok: false, status: 403 };
       const b = state.bridges[state.bridgeIdx] || state.bridges[0];
       if (!b) return { ok: false, status: 503 };
@@ -301,7 +301,7 @@ $spBytes = Write-CheckedJs -Path $summaryTarget -Content $spNext -MaxBytes (1024
 Write-Host ("[完成] 已更新 {0} ({1:N1} KB)" -f $summaryTarget, ($spBytes / 1024.0)) -ForegroundColor Green
 
 # ==============================================================================
-# 4) media/input-skins.js（4 套中式皮肤 + 中式画卷与自定义壁纸引擎）
+# 4) media/input-skins.js（5 套自定义皮肤 + 中式画卷与自定义壁纸引擎）
 # ==============================================================================
 $skinStart = '  /* === AGP_CUSTOM_CHINESE_SKINS_START === */'
 $skinEnd   = '  /* === AGP_CUSTOM_CHINESE_SKINS_END === */'

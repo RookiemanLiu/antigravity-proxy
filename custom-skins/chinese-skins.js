@@ -1,9 +1,10 @@
 /**
- * 中式意境自定义输入框动画皮肤包（4 套 · 视觉强化版）
+ * 自定义输入框动画皮肤包（5 套）
  *   1. ink-wash       · 水墨丹青（浓淡远山松亭 · 装裱角花 · 墨韵流岚 · 醒目朱砂印与挥毫）
  *   2. ink-koi        · 墨池锦鲤（碧波双环框 · 荷叶粉荷 · 3 尾高对比朱红/玄金锦鲤绕框悠游）
  *   3. bamboo-wind    · 竹影清风（左右 6 竿苍翠墨竹 · 茂密叶簇摇曳 · 翠叶纷飞拂风）
  *   4. peach-blossom  · 桃源落英（左右双枝盛放桃花 · 嫣红绯粉高对比花瓣 · 拂袖漫天飞花）
+ *   5. star-symphony · 星穹交响（蓝晶弦乐与金色星轨）
  *
  * 约定：与 Antigravity-Proxy 原生 input-skins.js 保持同一宿主接口、单 Canvas 2D、双主题适配与减少动效静态帧。
  */
@@ -1978,3 +1979,162 @@
     }
   });
 })();
+
+/** 星穹交响 · 五线谱沿输入卡片上沿展开，琴弦与音符只在边缘响应输入。 */
+AgpSkins.register({
+  id: "star-symphony",
+  name: "伽罗·星穹交响",
+  group: "西式与科幻",
+  hint: "水晶琴弦 · 流金星轨 · 发送时奏响云端乐章",
+  swatch: "linear-gradient(135deg,#101f54,#548ef1 46%,#def7ff 68%,#ecb761)",
+  palettes: {
+    light: { blue: "#2456b3", ice: "#53b5ea", gold: "#b47924", pearl: "#fff4c7" },
+    dark:  { blue: "#759afa", ice: "#86e5ff", gold: "#ffcc75", pearl: "#fff5d2" }
+  },
+  init: function (api) {
+    var g = api.g, size = api.size, p = api.palette, intensity = api.intensity;
+    var keys = [], cursor = 0.5, hover = null, focus = false, sweep = 1, clock = 0;
+    var tau = 2 * Math.PI;
+
+    function star(x, y, r) {
+      g.beginPath();
+      g.moveTo(x, y - r);
+      g.quadraticCurveTo(x + 0.10 * r, y - 0.12 * r, x + 0.76 * r, y);
+      g.quadraticCurveTo(x + 0.10 * r, y + 0.12 * r, x, y + r);
+      g.quadraticCurveTo(x - 0.10 * r, y + 0.12 * r, x - 0.76 * r, y);
+      g.quadraticCurveTo(x - 0.10 * r, y - 0.12 * r, x, y - r);
+      g.fill();
+    }
+
+    function note(x, y, scale) {
+      g.save();
+      g.translate(x, y);
+      g.scale(scale, scale);
+      g.beginPath();
+      g.ellipse(-2.6, 0, 3.7, 2.35, -0.47, 0, tau);
+      g.fill();
+      g.beginPath();
+      g.moveTo(0, 0); g.lineTo(0, -13);
+      g.bezierCurveTo(0, -10, 7, -10, 4, -5);
+      g.lineWidth = 1.35;
+      g.stroke();
+      g.restore();
+    }
+
+    return {
+      resize: function (s) { size = s; },
+      onTheme: function (palette) { p = palette; },
+      onIntensity: function (v) { intensity = v; },
+      onFocus: function () { focus = true; },
+      onBlur: function () { focus = false; },
+      onCaret: function (x) { cursor = Math.max(0.04, Math.min(0.96, (x - size.ox) / size.cardW)); },
+      onHover: function (x) { hover = x - size.ox; },
+      onLeave: function () { hover = null; },
+      onInput: function (len, delta) {
+        if (delta <= 0 || (keys.length && keys[keys.length - 1].age < 0.095)) return;
+        keys.push({ u: cursor, age: 0, pitch: len % 5 });
+        window.dispatchEvent(new CustomEvent("agp-symphony-note"));
+      },
+      onSubmit: function () {
+        sweep = 0;
+        window.dispatchEvent(new CustomEvent("agp-symphony-chord"));
+      },
+      tick: function (dt) {
+        var w = size.cardW, h = size.cardH;
+        if (w < 72 || h < 12) return;
+        clock += dt;
+        sweep = Math.min(1, sweep + dt / 1.3);
+        var power = 0.42 + intensity * 0.48 + (focus ? 0.09 : 0);
+        var left = 28, span = w - 56;
+        var peak = dt && keys.length ? 1 - keys[keys.length - 1].age : 0;
+        var wave = Math.sin(clock * 1.35) * 2 + peak * Math.sin(clock * 18) * 4;
+        var shine = dt ? Math.sin(Math.PI * sweep) : 0;
+        g.save();
+        g.translate(size.ox, size.oy);
+        var trim = g.createLinearGradient(0, 0, w, 0);
+        trim.addColorStop(0, p.gold); trim.addColorStop(0.16, p.ice);
+        trim.addColorStop(0.38, p.blue); trim.addColorStop(0.54, p.gold);
+        trim.addColorStop(0.74, p.ice); trim.addColorStop(1, p.blue);
+        g.strokeStyle = trim;
+        g.globalAlpha = power * 0.76;
+        g.lineWidth = 1.45;
+        g.beginPath(); g.roundRect(-1, -1, w + 2, h + 2, 26); g.stroke();
+        g.globalAlpha = power * 0.37;
+        g.lineWidth = 0.8;
+        g.beginPath(); g.roundRect(-4, -4, w + 8, h + 8, 29); g.stroke();
+
+        // 音符和谱线共用一条起伏曲线，避免打字时遮挡正文。
+        function staff(u) {
+          return -10 + Math.sin(u * tau + clock * 0.53) * 3.8 + Math.sin(u * Math.PI) * wave;
+        }
+        for (var line = -2; line <= 2; line++) {
+          g.strokeStyle = line === 0 ? p.gold : trim;
+          g.globalAlpha = power * (line === 0 ? 0.85 : 0.52);
+          g.lineWidth = line === 0 ? 1.12 : 0.76;
+          g.beginPath();
+          for (var j = 0; j <= 48; j++) {
+            var u = j / 48;
+            var yy = staff(u) + line * 2.6 * Math.sin(u * Math.PI);
+            g.lineTo(left + span * u, yy);
+          }
+          g.stroke();
+        }
+        var n = Math.max(2, Math.min(8, Math.floor(span / 96)));
+        for (var i = 0; i < n; i++) {
+          var t = (i + 0.45 + 0.09 * Math.sin(clock + i)) / n;
+          g.globalAlpha = power * (0.79 + 0.2 * Math.sin(clock * 1.6 + i));
+          g.fillStyle = g.strokeStyle = i % 2 ? p.gold : p.blue;
+          note(left + span * t, staff(t) + (i % 3 - 1) * 2, 0.72 + 0.16 * (i % 3));
+        }
+
+        // 左端星仪与右端切面蓝晶。
+        for (var side = 0; side < 2; side++) {
+          g.save();
+          g.translate(side ? w - 21 : 21, -6);
+          g.globalAlpha = power;
+          g.strokeStyle = p.gold;
+          g.lineWidth = 1;
+          g.beginPath(); g.arc(0, 0, 10, 0, tau); g.stroke();
+          g.beginPath(); g.ellipse(0, 0, 17, 5, (side ? 1 : -1) * 0.47 + 0.12 * Math.sin(clock), 0, tau); g.stroke();
+          g.fillStyle = p.blue;
+          g.beginPath(); g.moveTo(0, -14); g.lineTo(6, 0); g.lineTo(0, 14); g.lineTo(-6, 0); g.closePath(); g.fill(); g.stroke();
+          g.fillStyle = p.ice;
+          g.beginPath(); g.moveTo(0, -12); g.lineTo(5, 0); g.lineTo(0, 10); g.fill();
+          g.fillStyle = p.pearl;
+          star(0, 0, 5 + 2 * Math.sin(clock * 1.8 + side));
+          g.restore();
+        }
+        g.fillStyle = p.gold;
+        g.globalAlpha = power;
+        star(w / 2, h + 2, 6);
+        star(w / 2 - 13, h + 2, 2.6); star(w / 2 + 13, h + 2, 2.6);
+        if (hover !== null) star(Math.max(24, Math.min(w - 24, hover)), -2, 6);
+        for (var k = keys.length - 1; k >= 0; k--) {
+          var key = keys[k];
+          key.age += dt;
+          if (!dt || key.age >= 1) { keys.splice(k, 1); continue; }
+          g.globalAlpha = (1 - key.age) * power;
+          g.fillStyle = g.strokeStyle = key.pitch % 2 ? p.gold : p.blue;
+          note(left + span * key.u + 12 * key.age, staff(key.u) - (22 + key.pitch * 4) * key.age, 0.92);
+        }
+        if (shine > 0.001) {
+          g.shadowBlur = 9;
+          g.shadowColor = p.ice;
+          for (var a = 0; a < 7; a++) {
+            var step = sweep * 1.34 - a * 0.055;
+            if (step < 0 || step > 1) continue;
+            g.globalAlpha = shine * power * (1 - a * 0.10);
+            g.fillStyle = g.strokeStyle = a % 2 ? p.gold : p.ice;
+            var sx = left + span * step;
+            if (a === 0) star(sx, staff(step), 15);
+            else note(sx, staff(step) - 4 * (a % 3), 1.15);
+            star(w - sx, h + 2, 6 - a * 0.6);
+          }
+        }
+        g.restore();
+      },
+      count: function () { return keys.length; },
+      destroy: function () { keys.length = 0; }
+    };
+  }
+});
