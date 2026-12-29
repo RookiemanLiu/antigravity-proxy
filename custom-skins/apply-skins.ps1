@@ -47,7 +47,20 @@ function Write-CheckedJs {
             }
         }
         if (Test-Path -LiteralPath $Path -PathType Leaf) {
-            [IO.File]::Replace($tmp, $Path, [NullString]::Value)
+            $replaced = $false
+            for ($try = 0; $try -lt 4; $try++) {
+                try {
+                    [IO.File]::Replace($tmp, $Path, [NullString]::Value)
+                    $replaced = $true
+                    break
+                } catch [IO.IOException] {
+                    Start-Sleep -Milliseconds (80 * ($try + 1))
+                }
+            }
+            if (-not $replaced) {
+                [IO.File]::WriteAllText($Path, $Content, $utf8NoBom)
+                Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+            }
         } else {
             Move-Item -LiteralPath $tmp -Destination $Path -Force
         }
@@ -217,10 +230,10 @@ if ($Remove) {
     $verRe = [regex]'const VERSION = "([^"]+)";'
     $verMatch = $verRe.Match($spClean)
     if (-not $verMatch.Success) { throw "在 summary-page.js 中未找到 const VERSION 声明" }
-    $verReplacement = 'const VERSION = "' + $verMatch.Groups[1].Value + '-wp4"; ' + $spVerTag
+    $verReplacement = 'const VERSION = "' + $verMatch.Groups[1].Value + '-wp7"; ' + $spVerTag
     $spNext = $spClean.Remove($verMatch.Index, $verMatch.Length).Insert($verMatch.Index, $verReplacement)
 
-    # 3.1.5 精准锁定左下角「设置」锚点：防止左侧对话标题含「设置」（如规则设置指南）被误认导致账号条在列表中漂移
+    # 3.1.5 精准锁定左下角「设置」锚点：既防止左侧对话标题含「设置」误认漂移，又兼容 v2.6.23 隐藏原生按钮后的代理点击
     $accAnchor = 'function findAccountAnchor() {'
     $accIdx = $spNext.IndexOf($accAnchor)
     if ($accIdx -ge 0) {
@@ -230,19 +243,25 @@ if ($Remove) {
       const minBottomTop = Math.max(200, (window.innerHeight || 0) * 0.72);
       const maxLeft = Math.min(360, (window.innerWidth || 1280) * 0.45);
       const exact = (s) => /^(?:设置|Settings)$/i.test(String(s || "").trim());
-      const isBottomSettings = (el) => {
+      const isSettingsIdentity = (el) => {
         if (!el || !el.isConnected) return false;
-        if (el.closest(".agp-acc") || el.closest(".agp-nav")) return false;
-        if (!exact(el.textContent) && !exact(el.getAttribute("aria-label")) && !exact(el.getAttribute("title"))) return false;
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && r.height <= 64 && r.left <= maxLeft && r.top >= minBottomTop;
+        if (el.closest(".agp-scope,.agp-acc,.agp-nav")) return false;
+        return exact(el.textContent) || exact(el.getAttribute("aria-label")) || exact(el.getAttribute("title"));
       };
-      if (isBottomSettings(accountAnchor)) return accountAnchor;
+      // 原生设置按钮被 .agp-acc-host 隐藏后尺寸为 0×0，缓存复核只校验身份与连通性，确保齿轮代理点击生效
+      if (accountAnchor && isSettingsIdentity(accountAnchor)) return accountAnchor;
+      if (accountAnchor) accountAnchor.removeAttribute("data-agp-native-settings");
       accountAnchor = null;
+      const marked = document.querySelector("[data-agp-native-settings]");
+      if (marked && isSettingsIdentity(marked)) {
+        accountAnchor = marked;
+        return marked;
+      }
       let best = null, bestTop = -Infinity;
       for (const el of document.querySelectorAll("a,button")) {
-        if (!isBottomSettings(el)) continue;
+        if (!isSettingsIdentity(el)) continue;
         const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0 || r.height > 64 || r.left > maxLeft || r.top < minBottomTop) continue;
         if (r.top > bestTop) { bestTop = r.top; best = el; }
       }
       if (!best) return null;
@@ -271,7 +290,7 @@ if ($Remove) {
     $apiCode = @'
     /* === AGP_CUSTOM_WALLPAPER_API_START === */
     wallpaperFetch: async (wpPath, opts = {}) => {
-      const WP_ALLOWED_RE = /^\/v1\/wallpaper(?:\/image|\/asset\?id=(?:(?:ink-wash|ink-koi|bamboo-wind|peach-blossom|rain-ripple)&theme=(?:light|dark|mask)|star-symphony&theme=(?:light|dark)|sprites&theme=(?:koi|nature|birds)))?$/;
+      const WP_ALLOWED_RE = /^\/v1\/wallpaper(?:\/image|\/asset\?id=(?:(?:ink-wash|ink-koi|bamboo-wind|peach-blossom|rain-ripple)&theme=(?:light|dark|mask)|(?:plum-snow|celadon-tea|orchid-pavilion|autumn-egret|pine-moon|suzhou-garden)&theme=(?:light|mask)|star-symphony&theme=(?:light|dark)|sprites&theme=(?:koi|nature|birds)))?$/;
       if (typeof wpPath !== "string" || !WP_ALLOWED_RE.test(wpPath)) return { ok: false, status: 403 };
       const b = state.bridges[state.bridgeIdx] || state.bridges[0];
       if (!b) return { ok: false, status: 503 };

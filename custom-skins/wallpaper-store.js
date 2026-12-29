@@ -18,12 +18,28 @@ const crypto = require("crypto");
 
 const PRESETS = [
   "follow",
-  "ink-wash", "ink-koi", "bamboo-wind", "peach-blossom", "rain-ripple", "star-symphony",
+  "ink-wash", "ink-koi", "bamboo-wind", "peach-blossom", "rain-ripple",
+  "plum-snow", "celadon-tea", "orchid-pavilion", "autumn-egret", "pine-moon", "suzhou-garden",
+  "star-symphony",
   "first-snow", "firefly", "aurora",
   "halloween", "matrix", "cyberpunk",
   "custom",
 ];
-const ART_PRESETS = ["ink-wash", "ink-koi", "bamboo-wind", "peach-blossom", "rain-ripple", "star-symphony"];
+const ART_PRESET_THEMES = {
+  "ink-wash": ["light", "dark", "mask"],
+  "ink-koi": ["light", "dark", "mask"],
+  "bamboo-wind": ["light", "dark", "mask"],
+  "peach-blossom": ["light", "dark", "mask"],
+  "rain-ripple": ["light", "dark", "mask"],
+  "plum-snow": ["light", "mask"],
+  "celadon-tea": ["light", "mask"],
+  "orchid-pavilion": ["light", "mask"],
+  "autumn-egret": ["light", "mask"],
+  "pine-moon": ["light", "mask"],
+  "suzhou-garden": ["light", "mask"],
+  "star-symphony": ["light", "dark"],
+};
+const ART_PRESETS = Object.keys(ART_PRESET_THEMES);
 const ART_THEMES = ["light", "dark", "mask"];
 const SPRITE_SHEETS = ["koi", "nature", "birds"];
 const MODES = ["blend", "clear"];
@@ -63,7 +79,8 @@ function resolveAssetDir(bridge) {
 function listAvailableAssets(assetDir) {
   const out = [];
   for (const id of ART_PRESETS) {
-    for (const theme of ART_THEMES) {
+    const allowedThemes = ART_PRESET_THEMES[id] || ART_THEMES;
+    for (const theme of allowedThemes) {
       try {
         const st = fs.statSync(path.join(assetDir, `${id}-${theme}.webp`));
         if (st.isFile() && st.size > 0) out.push(`${id}:${theme}`);
@@ -191,7 +208,8 @@ async function handleWallpaperRoute(bridge, req, res, url, homeDir = os.homedir(
   if (req.method === "GET" && url.pathname === "/v1/wallpaper/asset") {
     const id = String(url.searchParams.get("id") || "");
     const theme = String(url.searchParams.get("theme") || "");
-    const isArt = ART_PRESETS.includes(id) && ART_THEMES.includes(theme);
+    const allowedThemes = Object.prototype.hasOwnProperty.call(ART_PRESET_THEMES, id) ? ART_PRESET_THEMES[id] : null;
+    const isArt = Boolean(allowedThemes && allowedThemes.includes(theme));
     const isSprite = id === "sprites" && SPRITE_SHEETS.includes(theme);
     if (!isArt && !isSprite) {
       return bridge.send(res, req, 400, { error: "invalid_asset" });
@@ -312,6 +330,7 @@ module.exports = {
   DEFAULT_CONFIG,
   PRESETS,
   ART_PRESETS,
+  ART_PRESET_THEMES,
   ART_THEMES,
   MODES,
   FITS,

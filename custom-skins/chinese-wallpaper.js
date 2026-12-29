@@ -25,12 +25,19 @@
     { id: "scifi", label: "西式科幻" }
   ];
   var THEME_PRESETS = [
-    // 中式意境（5 套）
+    // 中式意境 · 经典五景
     { id: "ink-wash", group: "chinese", name: "淡墨山水卷", skinName: "水墨丹青", swatch: "linear-gradient(150deg,#e9e5da 0%,#536570 60%,#b83832 100%)" },
     { id: "ink-koi", group: "chinese", name: "清池荷影", skinName: "墨池锦鲤", swatch: "linear-gradient(150deg,#d8ebe8 0%,#357c76 58%,#d94432 100%)" },
     { id: "bamboo-wind", group: "chinese", name: "潇湘竹影", skinName: "竹影清风", swatch: "linear-gradient(150deg,#e0efe2 0%,#3e8854 60%,#215232 100%)" },
     { id: "peach-blossom", group: "chinese", name: "十里桃源", skinName: "桃源落英", swatch: "linear-gradient(150deg,#ffe8ef 0%,#ea7fa0 58%,#c4406c 100%)" },
     { id: "rain-ripple", group: "chinese", name: "烟雨江南", skinName: "微雨涟漪", swatch: "linear-gradient(150deg,#dcebe8 0%,#6f9ab0 55%,#4f796e 100%)" },
+    // 中式意境 · 宋韵五景（清新淡雅日景 + 真·宣纸柔夜）
+    { id: "plum-snow", group: "chinese", name: "晴窗梅雪", swatch: "linear-gradient(150deg,#f4f6f2 0%,#a9c3cc 58%,#b63e50 100%)" },
+    { id: "celadon-tea", group: "chinese", name: "青瓷茶烟", swatch: "linear-gradient(150deg,#f4eddd 0%,#a7cbc5 58%,#ac8b69 100%)" },
+    { id: "orchid-pavilion", group: "chinese", name: "兰亭听风", swatch: "linear-gradient(150deg,#eef3e8 0%,#779b76 58%,#e5d69a 100%)" },
+    { id: "autumn-egret", group: "chinese", name: "秋枫栖鹭", swatch: "linear-gradient(150deg,#f5ecdd 0%,#bdcfcc 54%,#c96f49 100%)" },
+    { id: "pine-moon", group: "chinese", name: "松风明月", swatch: "linear-gradient(150deg,#edf3ef 0%,#b4d4cc 52%,#52867d 100%)" },
+    { id: "suzhou-garden", group: "chinese", name: "姑苏曲园", swatch: "linear-gradient(150deg,#f5f2eb 0%,#b8d0ce 50%,#7ca183 80%,#dba5a6 100%)" },
     // 经典自然（3 套）
     { id: "first-snow", group: "nature", name: "雪霁松林", skinName: "初雪", swatch: "linear-gradient(150deg,#f5faff 0%,#8ebee8 58%,#4c77a6 100%)" },
     { id: "firefly", group: "nature", name: "夏夜萤林", skinName: "萤火", swatch: "linear-gradient(150deg,#e7fab8 0%,#52c49b 58%,#1e5c4a 100%)" },
@@ -50,8 +57,22 @@
     "ink-koi": 1,
     "bamboo-wind": 1,
     "peach-blossom": 1,
-    "star-symphony": 1,
-    "rain-ripple": 1
+    "rain-ripple": 1,
+    "plum-snow": 1,
+    "celadon-tea": 1,
+    "orchid-pavilion": 1,
+    "autumn-egret": 1,
+    "pine-moon": 1,
+    "suzhou-garden": 1,
+    "star-symphony": 1
+  };
+  var DAY_ONLY_ART_SET = {
+    "plum-snow": 1,
+    "celadon-tea": 1,
+    "orchid-pavilion": 1,
+    "autumn-egret": 1,
+    "pine-moon": 1,
+    "suzhou-garden": 1
   };
 
   function prefersReducedMotion() {
@@ -74,7 +95,8 @@
     customUrl: "",
     statusText: "",
     activeTab: "skin", // skin | wallpaper
-    activeGroup: ""    // 空串表示自动定位到当前生效壁纸所属分组
+    activeGroup: "",   // 空串表示自动定位到当前生效壁纸所属分组
+    chinesePage: -1    // -1 表示按当前生效壁纸自动定位分页（0=经典五景, 1=宋韵五景）
   };
 
   var cleanups = [];
@@ -97,9 +119,14 @@
   var markedSidebarEl = null;
   var markedMainEl = null;
   var markedShellEls = [];
-  var artBlobUrls = {};       // key ("preset:theme") -> blob: URL（来自数据桥高清原图/遮罩）
+  var artBlobUrls = {};       // key ("preset:theme") -> blob: URL（来自数据桥或 IndexedDB 永久高清缓存）
   var artFetching = {};       // key -> boolean（防重复并发请求）
   var artBridgeMiss = {};     // key -> timestamp（404 冷却避免频繁重试）
+  var artIdbChecked = {};     // key -> boolean（本次会话已查过 IndexedDB，防重复读取）
+  var artIdbDbPromise = null; // 延迟打开的 IndexedDB 连接（agp-wp-hd-cache-v1）
+  var artPrecacheTimer = 0;   // 数据桥连上后空闲预缓存定时器
+  var artPrecacheDone = false;
+  var ART_CACHE_VER = "q93:"; // 原画清晰度版本键（升级原画质量时自动淘汰旧缓存）
   var artGen = 0;             // 数据桥就绪代数，用于丢弃过期 404 飞行中请求
   var artActiveKey = "";
   var artActiveSource = "";   // "bridge" | "inline" | "inline-dark-synth" | "vector" | "custom"
@@ -116,7 +143,15 @@
   var glMaskReady = false;
   var glArtDims = [1600, 900];
   var glPreset = "";
-  var glDarkMode = 0;         // 0=日景 1=原生夜景 2=免重启柔夜过渡
+  var glDarkMode = 0;         // 0=日景 1=原生夜景 2=柔夜过渡
+  var glNightMix = 0;         // 真·宣纸柔夜当前插值 [0..1]
+  var glNightTarget = 0;      // 真·宣纸柔夜目标值 [0..1]
+  var glNightStart = 0;       // 过渡起点
+  var glNightStartAt = 0;     // 过渡启动时间戳（420ms 平滑插值）
+  var glNightPreset = "";     // 上一次初始化柔夜的场景
+  var svgNightEl = null;      // 静态 <img> 同步柔夜内联 SVG feColorMatrix
+  var svgNightMatEl = null;
+  var svgNightKey = "";
   var glActive = false;
   var glFailed = false;
   var glArtImgObj = null;
@@ -525,23 +560,138 @@
     artBridgeMiss = {};
   }
 
-  /** 请求桌面数据桥 1080P 原画资源（成功后无缝替换内嵌预览/矢量兜底） */
+  /** 轻量 IndexedDB 永久高清原画缓存：数据桥任意连通一次即永久离线留存 Q93 原画，重启遇「数据桥 0 个」照样秒开满血高清 */
+  function openArtCacheDb() {
+    if (artIdbDbPromise) return artIdbDbPromise;
+    if (typeof indexedDB === "undefined" || !indexedDB || typeof indexedDB.open !== "function") {
+      return Promise.resolve(null);
+    }
+    artIdbDbPromise = new Promise(function (resolve) {
+      try {
+        var req = indexedDB.open("agp-wp-hd-cache-v1", 1);
+        req.onupgradeneeded = function () {
+          try {
+            var db = req.result;
+            if (db && !db.objectStoreNames.contains("assets")) db.createObjectStore("assets");
+          } catch (e) { /* ignore */ }
+        };
+        req.onsuccess = function () { resolve(req.result || null); };
+        req.onerror = function () { artIdbDbPromise = null; resolve(null); };
+      } catch (e) {
+        artIdbDbPromise = null;
+        resolve(null);
+      }
+    });
+    return artIdbDbPromise;
+  }
+
+  function idbGetArtBlob(key) {
+    return openArtCacheDb().then(function (db) {
+      if (!db || destroyed) return null;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction("assets", "readonly");
+          var req = tx.objectStore("assets").get(ART_CACHE_VER + key);
+          req.onsuccess = function () {
+            var val = req.result;
+            resolve(val && typeof val.size === "number" && val.size > 1024 ? val : null);
+          };
+          req.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+    }).catch(function () { return null; });
+  }
+
+  function idbPutArtBlob(key, blob) {
+    if (!blob || !(blob.size > 1024)) return;
+    openArtCacheDb().then(function (db) {
+      if (!db || destroyed) return;
+      try {
+        var tx = db.transaction("assets", "readwrite");
+        tx.objectStore("assets").put(blob, ART_CACHE_VER + key);
+      } catch (e) { /* ignore */ }
+    }).catch(function () {});
+  }
+
+  function requestIdbArt(preset, dark) {
+    if (!ART_PRESET_SET[preset]) return;
+    var reqTheme = DAY_ONLY_ART_SET[preset] ? "light" : (dark ? "dark" : "light");
+    var key = preset + ":" + reqTheme;
+    if (artBlobUrls[key] || artIdbChecked[key]) return;
+    artIdbChecked[key] = true;
+    var myGen = artGen;
+    idbGetArtBlob(key).then(function (blob) {
+      if (destroyed || myGen !== artGen || !blob || artBlobUrls[key]) return;
+      artBlobUrls[key] = URL.createObjectURL(blob);
+      if (state.enabled && effectivePreset() === preset && (DAY_ONLY_ART_SET[preset] || isDark() === dark)) {
+        renderWallpaper(false);
+      }
+    }).catch(function () {});
+  }
+
+  /** 数据桥连通后，在空闲时段串行将未缓存的中式日景高清原画写入 IndexedDB，确保后续离线/冷启动零发糊 */
+  function scheduleArtPrecache() {
+    if (destroyed || artPrecacheDone || artPrecacheTimer) return;
+    artPrecacheTimer = window.setTimeout(function () {
+      artPrecacheTimer = 0;
+      if (destroyed || artPrecacheDone || !(window.__agpSummary && typeof window.__agpSummary.wallpaperFetch === "function")) return;
+      artPrecacheDone = true;
+      var queue = [
+        "suzhou-garden", "autumn-egret", "plum-snow", "celadon-tea", "orchid-pavilion", "pine-moon",
+        "rain-ripple", "ink-wash", "ink-koi", "bamboo-wind", "peach-blossom"
+      ];
+      var idx = 0;
+      function nextOne() {
+        if (destroyed || idx >= queue.length) return;
+        var pid = queue[idx++];
+        var key = pid + ":light";
+        idbGetArtBlob(key).then(function (hit) {
+          if (destroyed) return;
+          if (hit) {
+            window.setTimeout(nextOne, 40);
+            return;
+          }
+          bridgeCall("/v1/wallpaper/asset?id=" + pid + "&theme=light", { method: "GET", raw: true }).then(function (res) {
+            if (destroyed) return;
+            if (res && res.ok && res.blob && res.blob.size > 1024) {
+              idbPutArtBlob(key, res.blob);
+              if (!artBlobUrls[key] && effectivePreset() === pid) {
+                artBlobUrls[key] = URL.createObjectURL(res.blob);
+                if (state.enabled) renderWallpaper(false);
+              }
+            }
+            window.setTimeout(nextOne, 260);
+          }).catch(function () {
+            window.setTimeout(nextOne, 260);
+          });
+        }).catch(function () {
+          window.setTimeout(nextOne, 260);
+        });
+      }
+      nextOne();
+    }, 3500);
+  }
+
+  /** 请求桌面数据桥 1080P 原画资源（先查 IndexedDB 秒出缓存，未命中再拉桥并持久化） */
   function requestBridgeArt(preset, dark) {
     if (!ART_PRESET_SET[preset]) return;
-    var theme = dark ? "dark" : "light";
-    var key = preset + ":" + theme;
-    if (artBlobUrls[key] || artFetching[key]) return;
+    var reqTheme = DAY_ONLY_ART_SET[preset] ? "light" : (dark ? "dark" : "light");
+    var key = preset + ":" + reqTheme;
+    if (artBlobUrls[key]) return;
+    requestIdbArt(preset, dark);
+    if (artFetching[key]) return;
     var missAt = artBridgeMiss[key] || 0;
     if (missAt && Date.now() - missAt < 15000) return;
     var myGen = artGen;
     artFetching[key] = true;
-    bridgeCall("/v1/wallpaper/asset?id=" + preset + "&theme=" + theme, { method: "GET", raw: true }).then(function (res) {
+    bridgeCall("/v1/wallpaper/asset?id=" + preset + "&theme=" + reqTheme, { method: "GET", raw: true }).then(function (res) {
       if (destroyed || myGen !== artGen) return;
       artFetching[key] = false;
       if (res && res.ok && res.blob) {
-        artBlobUrls[key] = URL.createObjectURL(res.blob);
+        idbPutArtBlob(key, res.blob);
+        if (!artBlobUrls[key]) artBlobUrls[key] = URL.createObjectURL(res.blob);
         delete artBridgeMiss[key];
-        if (state.enabled && effectivePreset() === preset && isDark() === dark) {
+        if (state.enabled && effectivePreset() === preset && (DAY_ONLY_ART_SET[preset] || isDark() === dark)) {
           renderWallpaper(false);
         }
       } else {
@@ -761,11 +911,34 @@
 
   var GL_PRESET_CFG = {
     // waterAmp, windAmp, flowDirX, flowDirY, flowSpd, sparkleAmp
-    "rain-ripple":   [0.00185, 0.0030,  0.00, 0.00, 0.00, 0.075],
-    "ink-wash":      [0.00145, 0.0019,  0.00, 1.00, 0.44, 0.085],
-    "bamboo-wind":   [0.00125, 0.0031, -0.78, 0.42, 0.25, 0.065],
-    "peach-blossom": [0.00140, 0.0024,  0.36, 0.85, 0.22, 0.065],
-    "ink-koi":       [0.00155, 0.0022,  0.00, 0.00, 0.00, 0.070]
+    "rain-ripple":     [0.00185, 0.00300,  0.00,  0.00, 0.000, 0.075],
+    "ink-wash":        [0.00145, 0.00190,  0.00,  1.00, 0.440, 0.085],
+    "bamboo-wind":     [0.00125, 0.00310, -0.78,  0.42, 0.250, 0.065],
+    "peach-blossom":   [0.00140, 0.00240,  0.36,  0.85, 0.220, 0.065],
+    "ink-koi":         [0.00155, 0.00220,  0.00,  0.00, 0.000, 0.070],
+    // 宋韵五景：清冽克制形变 + 茶烟/薄岚专用 B 通道流速
+    "plum-snow":       [0.00085, 0.00125,  0.00,  0.00, 0.000, 0.030],
+    "celadon-tea":     [0.00028, 0.00080, -0.15, -0.96, 0.095, 0.012],
+    "orchid-pavilion": [0.00115, 0.00265, -0.82,  0.48, 0.200, 0.052],
+    "autumn-egret":    [0.00135, 0.00210,  0.00,  0.00, 0.000, 0.048],
+    "pine-moon":       [0.00095, 0.00165, -0.92, -0.06, 0.065, 0.035],
+    "suzhou-garden":   [0.00125, 0.00205, -0.88, -0.04, 0.058, 0.046]
+  };
+
+  // 真·宣纸柔夜场景色温表：[warmth, chromaGain, warmGain, highlightGain]
+  var NIGHT_PRESET_CFG = {
+    "plum-snow":       [0.00, 0.50, 0.18, 0.75],
+    "celadon-tea":     [1.00, 0.46, 0.22, 0.50],
+    "orchid-pavilion": [0.50, 0.44, 0.15, 0.55],
+    "autumn-egret":    [0.70, 0.48, 0.19, 0.95],
+    "pine-moon":       [0.20, 0.44, 0.15, 1.00],
+    "suzhou-garden":   [0.60, 0.48, 0.22, 0.80]
+  };
+
+  var GL_FLOW_KIND = {
+    "celadon-tea":   1.0, // 茶烟柔和蜿蜒上升，关闭瀑布水沫亮泽
+    "pine-moon":     2.0, // 山腰薄岚低速横向漂移，关闭水沫亮泽
+    "suzhou-garden": 2.0  // 园林远水薄岚低速横向漂移，关闭水沫亮泽
   };
 
   var GL_VERT_SRC = [
@@ -792,8 +965,11 @@
     "uniform float uWaterAmp;",
     "uniform float uWindAmp;",
     "uniform vec3 uFlowVec;",
+    "uniform float uFlowKind;",
     "uniform float uSparkle;",
     "uniform float uDarkMode;",
+    "uniform vec4 uNightCfg;",
+    "uniform float uNightMix;",
     "uniform float uBoatMode;",
     "uniform float uHasRipples;",
     "uniform vec4 uRipples[4];",
@@ -806,6 +982,20 @@
     "  float lum = dot(inv, vec3(0.299, 0.587, 0.114));",
     "  vec3 night = mix(vec3(lum), inv, 1.12);",
     "  return clamp(night * vec3(0.76, 0.86, 1.02) + vec3(0.025, 0.04, 0.07), 0.0, 1.0);",
+    "}",
+    "",
+    "// 真·宣纸柔夜：仅对亮度做压缩倒置，保留红梅/秋枫/暖烛/青瓷原始色度方向与月雪高光（0 额外采样）",
+    "vec3 applyPaperNight(vec3 c){",
+    "  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));",
+    "  vec3 chroma = c - vec3(y);",
+    "  vec3 paper = vec3(0.052, 0.085, 0.136) + uNightCfg.x * vec3(0.037, 0.012, -0.018);",
+    "  vec3 night = paper + (1.0 - y) * vec3(0.360, 0.405, 0.435);",
+    "  night += chroma * uNightCfg.y;",
+    "  float warm = max(c.r - c.b - 0.07, 0.0);",
+    "  night += warm * uNightCfg.z * vec3(1.0, 0.72, 0.32);",
+    "  float hl = clamp((y - 0.955) * 25.0, 0.0, 1.0);",
+    "  night += hl * uNightCfg.w * vec3(0.19, 0.21, 0.21);",
+    "  return clamp(night, 0.0, 1.0);",
     "}",
     "",
     "void main(){",
@@ -894,7 +1084,7 @@
     "  baseUv = clamp(baseUv, 0.0, 1.0);",
     "  vec3 col = texture2D(uArt, baseUv).rgb;",
     "",
-    "  // 3) 双相位无接缝活水流动（飞瀑下泻 / 石间浅溪 / 桥下春溪）",
+    "  // 3) 双相位无接缝活水/茶烟/薄岚流动（uFlowKind: 0=溪瀑水丝, 1=青瓷茶烟柔升, 2=松风薄岚缓移）",
     "  if (wFlow > 0.02 && uFlowVec.z > 0.0) {",
     "    float spd = uFlowVec.z;",
     "    float p0 = fract(uTime * spd);",
@@ -902,16 +1092,24 @@
     "    float bl = abs(2.0 * p0 - 1.0);",
     "    vec2 dir = uFlowVec.xy;",
     "    float travel = 0.028 * wFlow;",
+    "    if (uFlowKind > 0.5 && uFlowKind < 1.5) {",
+    "      dir.x += sin(uv.y * 24.0 + uTime * 0.72) * 0.16;",
+    "      travel *= 0.42;",
+    "    } else if (uFlowKind >= 1.5) {",
+    "      travel *= 0.62;",
+    "    }",
     "    vec2 fuv0 = clamp(uv - dir * ((p0 - 0.5) * travel) + waterOff * 0.5, 0.0, 1.0);",
     "    vec2 fuv1 = clamp(uv - dir * ((p1 - 0.5) * travel) + waterOff * 0.5, 0.0, 1.0);",
     "    vec3 fc0 = texture2D(uArt, fuv0).rgb;",
     "    vec3 fc1 = texture2D(uArt, fuv1).rgb;",
     "    vec3 flowCol = mix(fc0, fc1, bl);",
-    "    // 沿流向的细腻流动水丝亮泽",
-    "    float along = dot(uv, dir) * 95.0 - uTime * (spd * 18.0);",
-    "    float across = dot(uv, vec2(-dir.y, dir.x)) * 140.0;",
-    "    float foam = smoothstep(0.55, 0.98, sin(along + sin(across) * 1.4)) * wFlow * (uDarkMode > 0.5 ? 0.10 : 0.075);",
-    "    col = mix(col, flowCol + vec3(foam), smoothstep(0.04, 0.35, wFlow));",
+    "    if (uFlowKind < 0.5) {",
+    "      float along = dot(uv, dir) * 95.0 - uTime * (spd * 18.0);",
+    "      float across = dot(uv, vec2(-dir.y, dir.x)) * 140.0;",
+    "      float foam = smoothstep(0.55, 0.98, sin(along + sin(across) * 1.4)) * wFlow * (uDarkMode > 0.5 ? 0.10 : 0.075);",
+    "      flowCol += vec3(foam);",
+    "    }",
+    "    col = mix(col, flowCol, smoothstep(0.04, 0.35, wFlow));",
     "  }",
     "",
     "  // 柔和微水光",
@@ -924,7 +1122,11 @@
     "  if (guard < 0.999 && (wWater > 0.015 || wWind > 0.015 || wFlow > 0.02 || boatOff.x != 0.0 || boatOff.y != 0.0)) {",
     "    col = mix(texture2D(uArt, uv).rgb, col, guard);",
     "  }",
-    "  if (uDarkMode > 1.5) col = applySoftNight(col);",
+    "  if (uNightMix > 0.001) {",
+    "    col = mix(col, applyPaperNight(col), uNightMix);",
+    "  } else if (uDarkMode > 1.5) {",
+    "    col = applySoftNight(col);",
+    "  }",
     "  gl_FragColor = vec4(col, 1.0);",
     "}"
   ].join("\n");
@@ -995,8 +1197,11 @@
         uWaterAmp: gl.getUniformLocation(prog, "uWaterAmp"),
         uWindAmp: gl.getUniformLocation(prog, "uWindAmp"),
         uFlowVec: gl.getUniformLocation(prog, "uFlowVec"),
+        uFlowKind: gl.getUniformLocation(prog, "uFlowKind"),
         uSparkle: gl.getUniformLocation(prog, "uSparkle"),
         uDarkMode: gl.getUniformLocation(prog, "uDarkMode"),
+        uNightCfg: gl.getUniformLocation(prog, "uNightCfg"),
+        uNightMix: gl.getUniformLocation(prog, "uNightMix"),
         uBoatMode: gl.getUniformLocation(prog, "uBoatMode"),
         uBamboo: gl.getUniformLocation(prog, "uBamboo"),
         uLandscape: gl.getUniformLocation(prog, "uLandscape"),
@@ -1008,6 +1213,21 @@
     } catch (e) {
       glFailed = true;
       return false;
+    }
+  }
+
+  /** 按真实视口物理像素同步 WebGL 画布分辨率（绝不被 608px 临时预览图尺寸截断，确保高分屏工笔细线 1:1 锐利） */
+  function syncGlCanvasSize(w, h) {
+    if (!glCanvasEl) return;
+    var vw = Math.max(320, w || window.innerWidth || 1280);
+    var vh = Math.max(240, h || window.innerHeight || 800);
+    var glDpr = Math.min(2.0, window.devicePixelRatio || 1);
+    var tw = Math.max(320, Math.min(2560, Math.round(vw * glDpr)));
+    var th = Math.max(240, Math.min(1440, Math.round(vh * glDpr)));
+    if (glCanvasEl.width !== tw || glCanvasEl.height !== th) {
+      glCanvasEl.width = tw;
+      glCanvasEl.height = th;
+      glStateDirty = true;
     }
   }
 
@@ -1032,6 +1252,7 @@
           if (img.naturalWidth > 0 && img.naturalHeight > 0) {
             glArtDims = [img.naturalWidth, img.naturalHeight];
           }
+          syncGlCanvasSize(window.innerWidth || 1280, window.innerHeight || 800);
         }
         if (glActive && glArtReady) {
           glStateDirty = true;
@@ -1084,14 +1305,34 @@
       gl.uniform1f(glLocs.uWaterAmp, glMaskReady ? cfg[0] : 0.0);
       gl.uniform1f(glLocs.uWindAmp, glMaskReady ? cfg[1] : 0.0);
       gl.uniform3f(glLocs.uFlowVec, cfg[2], cfg[3], glMaskReady ? cfg[4] : 0.0);
+      if (glLocs.uFlowKind) gl.uniform1f(glLocs.uFlowKind, GL_FLOW_KIND[glPreset] || 0.0);
       gl.uniform1f(glLocs.uSparkle, glMaskReady ? cfg[5] : 0.0);
       gl.uniform1f(glLocs.uDarkMode, glDarkMode);
+      if (glLocs.uNightCfg) {
+        var ncfg = NIGHT_PRESET_CFG[glPreset] || [0.35, 0.46, 0.16, 0.60];
+        gl.uniform4f(glLocs.uNightCfg, ncfg[0], ncfg[1], ncfg[2], ncfg[3]);
+      }
       gl.uniform1f(glLocs.uBoatMode, glPreset === "rain-ripple" && glMaskReady ? 1.0 : 0.0);
       gl.uniform1f(glLocs.uBamboo, glPreset === "bamboo-wind" ? 1 : 0);
       gl.uniform1f(glLocs.uLandscape, glPreset === "ink-wash" && glMaskReady ? 1 : 0);
     }
 
     gl.uniform1f(glLocs.uTime, timeSec);
+    // 真·宣纸柔夜 420ms 平滑插值（无过渡时直接固定值，零额外循环）
+    if (glLocs.uNightMix) {
+      var curMix = glNightTarget;
+      if (glNightStartAt > 0 && Math.abs(glNightMix - glNightTarget) > 0.001) {
+        var nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        var tN = Math.min(1, Math.max(0, (nowMs - glNightStartAt) / 420));
+        var easedN = tN * tN * (3 - 2 * tN);
+        curMix = glNightStart + (glNightTarget - glNightStart) * easedN;
+        if (tN >= 1) { curMix = glNightTarget; glNightStartAt = 0; }
+      }
+      if (wasDirty || Math.abs(curMix - glNightMix) > 0.0005) {
+        glNightMix = curMix;
+        gl.uniform1f(glLocs.uNightMix, glNightMix);
+      }
+    }
     // 零耦合判定本帧是否存在活跃实景涟漪：无涟漪时完全跳过着色器 4 圈折射循环与 uniform4fv 传输
     var hasRip = false;
     for (var ri = 0; ri < 16; ri += 4) {
@@ -1130,12 +1371,40 @@
     }
 
     var nextDarkMode = artInfo.synthDark ? 2.0 : (dark ? 1.0 : 0.0);
+    var wantPaperNight = Boolean(artInfo.paperNight && dark);
+    var nextNightTarget = wantPaperNight ? 1.0 : 0.0;
     if (glPreset !== preset) {
       glRippleBuf.fill(0);
       glHasRipples = false;
+      // 切换场景时立即清空旧遮罩并重置为 1×1 黑占位，杜绝上一套遮罩串入新场景
+      glMaskUrl = "";
+      glMaskReady = false;
+      if (glCtx && glTexMask) {
+        try {
+          glCtx.bindTexture(glCtx.TEXTURE_2D, glTexMask);
+          glCtx.texImage2D(glCtx.TEXTURE_2D, 0, glCtx.RGBA, 1, 1, 0, glCtx.RGBA, glCtx.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+        } catch (e) { /* ignore */ }
+      }
+      glNightTarget = nextNightTarget;
+      glNightMix = nextNightTarget;
+      glNightStart = nextNightTarget;
+      glNightStartAt = 0;
+      glNightPreset = preset;
       glStateDirty = true;
-    } else if (glDarkMode !== nextDarkMode || !glActive) {
-      glStateDirty = true;
+    } else {
+      if (glDarkMode !== nextDarkMode || !glActive) glStateDirty = true;
+      if (nextNightTarget !== glNightTarget) {
+        glNightStart = glNightMix;
+        glNightTarget = nextNightTarget;
+        if (prefersReducedMotion() || document.visibilityState === "hidden" || glNightPreset !== preset) {
+          glNightMix = nextNightTarget;
+          glNightStartAt = 0;
+        } else {
+          glNightStartAt = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        }
+        glNightPreset = preset;
+        glStateDirty = true;
+      }
     }
     glActive = true;
     glPreset = preset;
@@ -1143,15 +1412,7 @@
     if (glCanvasEl.style.filter !== filterCss) glCanvasEl.style.filter = filterCss;
     if (glCanvasEl.style.transform !== blurScaleCss) glCanvasEl.style.transform = blurScaleCss;
 
-    // 钳制 WebGL 渲染像素不超过 1.0x 与原画自然分辨率（1600×900），高分屏片元算力直降 55%~68% 且零画质损失
-    var glDpr = Math.min(1.0, window.devicePixelRatio || 1);
-    var tw = Math.max(320, Math.min(glArtDims[0] || 1600, Math.round(w * glDpr)));
-    var th = Math.max(240, Math.min(glArtDims[1] || 900, Math.round(h * glDpr)));
-    if (glCanvasEl.width !== tw || glCanvasEl.height !== th) {
-      glCanvasEl.width = tw;
-      glCanvasEl.height = th;
-      glStateDirty = true;
-    }
+    syncGlCanvasSize(w, h);
 
     if (artInfo.url !== glArtUrl) {
       glArtUrl = artInfo.url;
@@ -1201,23 +1462,48 @@
     glCtx = glProg = glVbo = glLocs = glTexArt = glTexMask = null;
   }
 
-  /** 解析中式超拟真国画底图：优先数据桥 1080P 原图 -> 其次免重启内嵌轻量 WebP -> 兜底矢量 */
+  /** 解析中式超拟真国画底图：优先数据桥原图（宋韵五景昼夜复用日景+真·宣纸柔夜）-> 其次内嵌预览 -> 宣纸兜底 */
   function resolveChineseArt(preset, dark) {
     if (!ART_PRESET_SET[preset]) return null;
+    if (DAY_ONLY_ART_SET[preset]) {
+      var dayKey = preset + ":light";
+      var visKey = preset + ":" + (dark ? "dark" : "light");
+      if (artBlobUrls[dayKey]) {
+        return {
+          url: artBlobUrls[dayKey],
+          source: dark ? "bridge-paper-night" : "bridge",
+          key: visKey,
+          synthDark: dark,
+          paperNight: dark
+        };
+      }
+      requestBridgeArt(preset, false);
+      var songInlineMap = window.__AGP_WP_INLINE_ART__;
+      if (songInlineMap && typeof songInlineMap[dayKey] === "string" && songInlineMap[dayKey]) {
+        return {
+          url: songInlineMap[dayKey],
+          source: dark ? "inline-paper-night" : "inline",
+          key: visKey,
+          synthDark: dark,
+          paperNight: dark
+        };
+      }
+      return null;
+    }
     var theme = dark ? "dark" : "light";
     var key = preset + ":" + theme;
     if (artBlobUrls[key]) {
-      return { url: artBlobUrls[key], source: "bridge", key: key, synthDark: false };
+      return { url: artBlobUrls[key], source: "bridge", key: key, synthDark: false, paperNight: false };
     }
     requestBridgeArt(preset, dark);
     var inlineMap = window.__AGP_WP_INLINE_ART__;
     if (inlineMap && typeof inlineMap === "object") {
       if (typeof inlineMap[key] === "string" && inlineMap[key]) {
-        return { url: inlineMap[key], source: "inline", key: key, synthDark: false };
+        return { url: inlineMap[key], source: "inline", key: key, synthDark: false, paperNight: false };
       }
       var lightKey = preset + ":light";
       if (dark && typeof inlineMap[lightKey] === "string" && inlineMap[lightKey]) {
-        return { url: inlineMap[lightKey], source: "inline-dark-synth", key: key, synthDark: true };
+        return { url: inlineMap[lightKey], source: "inline-dark-synth", key: key, synthDark: true, paperNight: false };
       }
     }
     return null;
@@ -1240,6 +1526,8 @@
     return bridgeCall("/v1/wallpaper", { method: "GET" }).then(function (res) {
       if (destroyed || !res || !res.ok || !res.json) return;
       bridgeHydrated = true;
+      artBridgeMiss = {};
+      scheduleArtPrecache();
       var data = res.json;
       if (!userTouched && data.config && typeof data.config === "object") {
         // 如果磁盘上有持久化设置且用户尚未在本次会话手动改动，按磁盘设置恢复
@@ -1428,6 +1716,48 @@
   /* ---------------- 5 套丰富中式意境画卷绘制（2x HiDPI 按需静态渲染，0 持续开销） ---------------- */
 
   /** 1. 水墨丹青 · 淡墨山水卷（装裱回纹 · 轻云淡月 · 悬崖亭松 · 玉带飞瀑 · 三缕流岚 · 孤舟帆影 · 群雁题跋） */
+  /** 宋韵五景在无数据桥时的典雅熟宣渐层兜底（重启后自动无缝切换高清 WebP 原画） */
+  function drawSongPlaceholder(g, w, h, preset, dark) {
+    var palettes = {
+      "plum-snow": dark
+        ? ["#161d28", "#1d2635", "#242e3f", "206,102,112"]
+        : ["#f6f2eb", "#edf2f5", "#e5ecf1", "196,74,88"],
+      "celadon-tea": dark
+        ? ["#161f24", "#1d2a30", "#223238", "146,192,188"]
+        : ["#f7f3ea", "#edf4f2", "#e2eeeb", "114,162,158"],
+      "orchid-pavilion": dark
+        ? ["#16201f", "#1c2b29", "#213430", "168,204,158"]
+        : ["#f7f4ec", "#eff5ee", "#e4efe4", "112,164,126"],
+      "autumn-egret": dark
+        ? ["#1f1c1a", "#2a2420", "#322b26", "218,142,96"]
+        : ["#f7f2e9", "#f4ece2", "#ede1d3", "202,114,68"],
+      "pine-moon": dark
+        ? ["#151d26", "#1a2733", "#20303e", "140,192,190"]
+        : ["#f5f4ee", "#eaf1f0", "#dee9e8", "96,150,148"],
+      "suzhou-garden": dark
+        ? ["#161f22", "#1c292d", "#213236", "146,192,174"]
+        : ["#f6f3ec", "#ebf2ef", "#e1ece9", "124,161,131"]
+    };
+    var pal = palettes[preset] || palettes["plum-snow"];
+    var bg = g.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, pal[0]);
+    bg.addColorStop(0.55, pal[1]);
+    bg.addColorStop(1, pal[2]);
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    // 两侧轻淡宣纸云晕，中央大面积留白护眼
+    var rL = g.createRadialGradient(w * 0.12, h * 0.78, 10, w * 0.12, h * 0.78, Math.max(w, h) * 0.42);
+    rL.addColorStop(0, "rgba(" + pal[3] + "," + (dark ? "0.14" : "0.10") + ")");
+    rL.addColorStop(1, "rgba(" + pal[3] + ",0)");
+    g.fillStyle = rL;
+    g.fillRect(0, 0, w, h);
+    var rR = g.createRadialGradient(w * 0.88, h * 0.24, 10, w * 0.88, h * 0.24, Math.max(w, h) * 0.45);
+    rR.addColorStop(0, "rgba(" + pal[3] + "," + (dark ? "0.16" : "0.12") + ")");
+    rR.addColorStop(1, "rgba(" + pal[3] + ",0)");
+    g.fillStyle = rR;
+    g.fillRect(0, 0, w, h);
+  }
+
   function drawInkWashScroll(g, w, h, dark) {
     var sc = wpScale(w, h);
     drawPaperGrain(g, w, h, dark);
@@ -3114,7 +3444,9 @@
       st.rnd = rnd;
       st.cover = computeCoverUv(w, h, glArtDims[0], glArtDims[1]);
     }
-    if (preset === "rain-ripple" || preset === "peach-blossom" || preset === "ink-koi") {
+    if (preset === "rain-ripple" || preset === "peach-blossom" || preset === "ink-koi" ||
+        preset === "plum-snow" || preset === "orchid-pavilion" || preset === "autumn-egret" ||
+        preset === "suzhou-garden") {
       st.rings = [];
     }
 
@@ -3307,6 +3639,225 @@
           col: cp === 0 ? (dark ? "0,240,255" : "0,148,186") : (cp === 1 ? (dark ? "255,42,133" : "214,34,108") : (dark ? "252,238,10" : "206,148,0"))
         });
       }
+    } else if (preset === "plum-snow") {
+      // 晴窗梅雪：30 远雪 + 14 中雪 + 4 近景柔雪 + 4 瓣绛红红梅 + 溪面融雪滴水涟漪 (0.42, 0.89)
+      st.snowBufFar = new Float32Array(30 * 3);
+      st.snowBufMid = new Float32Array(14 * 3);
+      for (var ps0 = 0; ps0 < 48; ps0++) {
+        var tier = ps0 < 30 ? 0 : (ps0 < 44 ? 1 : 2);
+        st.items.push({
+          kind: "snow",
+          tier: tier,
+          x: rnd() * w,
+          y: rnd() * h,
+          vx: -(6 + tier * 5 + rnd() * 8),
+          vy: 14 + tier * 10 + rnd() * 11,
+          r: (tier === 0 ? (1.1 + rnd() * 0.9) : (tier === 1 ? (2.0 + rnd() * 1.3) : (4.2 + rnd() * 2.2))) * sc,
+          ph: rnd() * 6.28
+        });
+      }
+      for (var mp = 0; mp < 4; mp++) {
+        st.extra.push({
+          x: w * (0.76 + rnd() * 0.22),
+          y: h * (0.04 + rnd() * 0.42),
+          vx: -(10 + rnd() * 10),
+          vy: 14 + rnd() * 10,
+          r: (4.4 + rnd() * 2.2) * sc,
+          rot: rnd() * 6.28,
+          spin: (rnd() - 0.5) * 1.8,
+          flip: rnd() * 6.28,
+          flipSpd: 1.4 + rnd() * 1.6,
+          ph: rnd() * 6.28,
+          age: 1.5
+        });
+      }
+      st.drip = { cd: 0.9, u: 0.42, v: 0.89 };
+    } else if (preset === "celadon-tea") {
+      // 青瓷茶烟：茶盏口 (0.803, 0.680) 3 缕袅袅茶烟 + 4 团柔雾 + 10 粒书房浮尘 + 暖烛 (0.960, 0.486)
+      st.teaCenter = [0.803, 0.680];
+      st.candlePos = [0.960, 0.486];
+      for (var tw = 0; tw < 3; tw++) {
+        st.items.push({ kind: "wisp", idx: tw, ph: tw * 2.09 + rnd() * 0.8, amp: (7 + tw * 3.5) * sc, hLen: (108 + tw * 26) * sc });
+      }
+      for (var tp = 0; tp < 4; tp++) {
+        st.extra.push({ life: tp * 0.25, spd: 0.14 + rnd() * 0.05, ox: (rnd() - 0.5) * 16 * sc, sway: (10 + rnd() * 10) * sc, ph: rnd() * 6.28, sz: (52 + rnd() * 26) * sc });
+      }
+      st.dustBuf = new Float32Array(10 * 3);
+      for (var td = 0; td < 10; td++) {
+        var onRightT = td < 7;
+        st.items.push({
+          kind: "dust",
+          x: onRightT ? w * (0.68 + rnd() * 0.30) : w * (0.03 + rnd() * 0.22),
+          y: h * (0.12 + rnd() * 0.78),
+          vx: (rnd() - 0.5) * 5,
+          vy: -(3 + rnd() * 5),
+          r: (1.2 + rnd() * 1.4) * sc,
+          ph: rnd() * 6.28
+        });
+      }
+    } else if (preset === "orchid-pavilion") {
+      // 兰亭听风：兰花丛 (0.84, 0.64) 2 只轻蝶 + 5 片鹅黄兰瓣（触曲水起涟漪）+ 10 粒轻絮 + 5 处溪光
+      st.fluffBuf = new Float32Array(10 * 3);
+      for (var op = 0; op < 5; op++) {
+        st.items.push({
+          kind: "orchid",
+          x: w * (0.68 + rnd() * 0.28),
+          y: h * (0.35 + rnd() * 0.38),
+          vx: -(9 + rnd() * 8),
+          vy: 11 + rnd() * 9,
+          afloat: 0,
+          age: 1.5,
+          r: (4.6 + rnd() * 2.4) * sc,
+          rot: rnd() * 6.28,
+          spin: (rnd() - 0.5) * 1.8,
+          flip: rnd() * 6.28,
+          flipSpd: 1.5 + rnd() * 1.4,
+          ph: rnd() * 6.28
+        });
+      }
+      for (var ofi = 0; ofi < 10; ofi++) {
+        st.items.push({
+          kind: "fluff",
+          x: rnd() * w,
+          y: h * (0.14 + rnd() * 0.78),
+          vx: -(6 + rnd() * 8),
+          vy: (rnd() - 0.4) * 6,
+          r: (1.3 + rnd() * 1.5) * sc,
+          ph: rnd() * 6.28
+        });
+      }
+      st.butterflies = [
+        { cu: 0.84, cv: 0.64, ru: 0.055, rv: 0.048, ph: 0.2, spd: 0.58, sz: 28 * sc, col: 2 },
+        { cu: 0.79, cv: 0.69, ru: 0.046, rv: 0.040, ph: 3.1, spd: -0.49, sz: 24 * sc, col: 3 }
+      ];
+      st.glints = [
+        [0.78, 0.50, 0.0], [0.68, 0.59, 1.3], [0.67, 0.72, 2.5], [0.55, 0.84, 3.8], [0.36, 0.93, 5.0]
+      ];
+      st.rippleTimer = 0.6;
+    } else if (preset === "autumn-egret") {
+      // 秋枫栖鹭：8 片三色秋枫落叶 (u:0.76..0.97, v:0.08..0.32 -> 落水 v:0.76..0.94 起涟漪) + 12 粒芦花飞絮 + 4 处秋水碎光
+      st.fluffBuf = new Float32Array(12 * 3);
+      for (var ml = 0; ml < 8; ml++) {
+        st.items.push({
+          kind: "maple",
+          x: w * (0.74 + rnd() * 0.24),
+          y: h * (0.04 + rnd() * 0.50),
+          vx: -(12 + rnd() * 14),
+          vy: 15 + rnd() * 12,
+          afloat: 0,
+          age: 1.5,
+          r: (6.2 + rnd() * 3.4) * sc,
+          rot: rnd() * 6.28,
+          spin: (rnd() - 0.5) * 2.0,
+          flip: rnd() * 6.28,
+          flipSpd: 1.5 + rnd() * 1.6,
+          ph: rnd() * 6.28,
+          tone: ml % 3
+        });
+      }
+      for (var af = 0; af < 12; af++) {
+        var leftReed = af < 7;
+        st.items.push({
+          kind: "fluff",
+          x: leftReed ? w * (0.01 + rnd() * 0.24) : w * (0.78 + rnd() * 0.20),
+          y: h * (0.45 + rnd() * 0.48),
+          vx: leftReed ? (8 + rnd() * 10) : -(8 + rnd() * 9),
+          vy: -(3 + rnd() * 6),
+          r: (1.5 + rnd() * 1.6) * sc,
+          ph: rnd() * 6.28
+        });
+      }
+      st.glints = [
+        [0.18, 0.82, 0.3], [0.42, 0.86, 1.8], [0.64, 0.84, 3.2], [0.85, 0.90, 4.7]
+      ];
+      st.rippleTimer = 0.8;
+    } else if (preset === "pine-moon") {
+      // 松风明月：3 层山腰薄岚 + 6 枚青松针 + 8 粒微尘 + 明月 (0.694, 0.202) 柔晕 + 水中月影 (0.695, 0.895) 碎光
+      st.moonPos = [0.694, 0.202];
+      st.reflectPos = [0.695, 0.895];
+      st.dustBuf = new Float32Array(8 * 3);
+      for (var pm0 = 0; pm0 < 3; pm0++) {
+        st.extra.push({
+          u: 0.14 + pm0 * 0.26,
+          v: 0.58 + pm0 * 0.055,
+          vx: 0.004 + pm0 * 0.0025,
+          mw: (240 + pm0 * 70) * sc,
+          mh: (46 + pm0 * 14) * sc,
+          ph: pm0 * 2.1 + rnd()
+        });
+      }
+      for (var pn = 0; pn < 6; pn++) {
+        st.items.push({
+          kind: "needle",
+          x: w * (0.66 + rnd() * 0.28),
+          y: h * (0.18 + rnd() * 0.34),
+          vx: -(12 + rnd() * 12),
+          vy: 14 + rnd() * 11,
+          len: (12 + rnd() * 6) * sc,
+          rot: rnd() * 6.28,
+          spin: (rnd() - 0.5) * 1.6,
+          ph: rnd() * 6.28
+        });
+      }
+      for (var pd = 0; pd < 8; pd++) {
+        st.items.push({
+          kind: "dust",
+          x: (pd < 4 ? w * (0.03 + rnd() * 0.24) : w * (0.72 + rnd() * 0.25)),
+          y: h * (0.14 + rnd() * 0.72),
+          vx: (rnd() - 0.5) * 5,
+          vy: -(3 + rnd() * 5),
+          r: (1.2 + rnd() * 1.4) * sc,
+          ph: rnd() * 6.28
+        });
+      }
+    } else if (preset === "suzhou-garden") {
+      // 姑苏曲园：水榭鹅黄暖灯 (0.662, 0.491) + 6 片海棠飘瓣（触澄池起涟漪）+ 2 只海棠白蝶 + 2 只远景轻燕 + 10 粒微尘 + 5 处池光
+      st.lanternPos = [0.662, 0.491];
+      st.dustBuf = new Float32Array(10 * 3);
+      for (var sp0 = 0; sp0 < 6; sp0++) {
+        st.items.push({
+          kind: "crab",
+          x: w * (0.25 + rnd() * 0.14),
+          y: h * (0.38 + rnd() * 0.22),
+          vx: 8 + rnd() * 10,
+          vy: 12 + rnd() * 9,
+          afloat: 0,
+          age: 1.5,
+          r: (4.2 + rnd() * 2.2) * sc,
+          rot: rnd() * 6.28,
+          spin: (rnd() - 0.5) * 1.8,
+          flip: rnd() * 6.28,
+          flipSpd: 1.5 + rnd() * 1.5,
+          ph: rnd() * 6.28,
+          tone: sp0 % 2
+        });
+      }
+      for (var sd = 0; sd < 10; sd++) {
+        var rightW = sd < 5;
+        st.items.push({
+          kind: "dust",
+          x: rightW ? w * (0.74 + rnd() * 0.24) : w * (0.03 + rnd() * 0.26),
+          y: h * (0.14 + rnd() * 0.68),
+          vx: (rnd() - 0.5) * 6,
+          vy: -(3 + rnd() * 5),
+          r: (1.2 + rnd() * 1.4) * sc,
+          ph: rnd() * 6.28
+        });
+      }
+      // 2 只工笔白蝶在海棠花梢至曲桥池畔轻盈漫游（避开中央文字区）
+      st.butterflies = [
+        { cu: 0.345, cv: 0.510, ru: 0.048, rv: 0.055, ph: 0.4, spd: 0.56, sz: 26 * sc, col: 2 },
+        { cu: 0.315, cv: 0.585, ru: 0.042, rv: 0.046, ph: 3.4, spd: -0.48, sz: 22 * sc, col: 3 }
+      ];
+      // 2 只高空远景水墨轻燕（u:0.31..0.66, v:0.07..0.22 纯留白高空低频掠过）
+      st.swallows = [
+        { u: 0.24, v: 0.11, vu: 0.024, span: 6.2 * sc, ph: 0.0, flap: 4.0 },
+        { u: 0.58, v: 0.16, vu: 0.020, span: 5.2 * sc, ph: 2.3, flap: 4.5 }
+      ];
+      st.glints = [
+        [0.44, 0.83, 0.2], [0.54, 0.88, 1.5], [0.64, 0.82, 2.8], [0.76, 0.90, 4.1], [0.89, 0.87, 5.3]
+      ];
+      st.rippleTimer = 0.7;
     }
     return st;
   }
@@ -4258,11 +4809,576 @@
       g.fillRect(w * 0.910, h * 0.555, 8 * sc, 64 * sc);
       g.fillStyle = "rgba(" + (dark ? "252,238,10" : "206,148,0") + "," + cPulse.toFixed(3) + ")";
       g.fillRect(w * 0.080, h * 0.595, 8 * sc, 56 * sc);
+    } else if (p === "plum-snow") {
+      var cSnowF = dark ? "208,224,240" : "255,255,255";
+      var cSnowM = dark ? "226,238,248" : "250,253,255";
+      var cPlum = dark ? "214,96,112" : "188,52,72";
+      var fBuf = st.snowBufFar, mBuf = st.snowBufMid;
+      var fCnt = 0, mCnt = 0;
+      for (var psi = 0; psi < st.items.length; psi++) {
+        var snp = st.items[psi];
+        snp.x += (snp.vx + Math.sin(time * (0.9 + snp.tier * 0.35) + snp.ph) * (8 + snp.tier * 5)) * dt * sc;
+        snp.y += snp.vy * dt * sc;
+        if (snp.y > h + 16 || snp.x < -18) {
+          snp.y = -10;
+          snp.x = st.rnd() * (w + h * 0.18);
+        }
+        var sra = readingAlpha(snp.x, snp.y, w, h);
+        if (snp.tier === 0 && fCnt + 3 <= fBuf.length) {
+          if (sra > 0.14) { fBuf[fCnt] = snp.x; fBuf[fCnt + 1] = snp.y; fBuf[fCnt + 2] = snp.r; fCnt += 3; }
+        } else if (snp.tier === 1 && mCnt + 3 <= mBuf.length) {
+          if (sra > 0.12) { mBuf[mCnt] = snp.x; mBuf[mCnt + 1] = snp.y; mBuf[mCnt + 2] = snp.r; mCnt += 3; }
+        } else if (snp.tier === 2) {
+          drawGlowDot(g, snp.x, snp.y, snp.r * 2.1, cSnowM, (dark ? 0.24 : 0.34) * sra);
+        }
+      }
+      if (fCnt) {
+        g.fillStyle = "rgba(" + cSnowF + "," + (dark ? "0.42" : "0.62") + ")";
+        g.beginPath();
+        for (var fi0 = 0; fi0 < fCnt; fi0 += 3) {
+          g.moveTo(fBuf[fi0] + fBuf[fi0 + 2], fBuf[fi0 + 1]);
+          g.arc(fBuf[fi0], fBuf[fi0 + 1], fBuf[fi0 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+      if (mCnt) {
+        g.fillStyle = "rgba(" + cSnowM + "," + (dark ? "0.58" : "0.80") + ")";
+        g.beginPath();
+        for (var mi0 = 0; mi0 < mCnt; mi0 += 3) {
+          g.moveTo(mBuf[mi0] + mBuf[mi0 + 2], mBuf[mi0 + 1]);
+          g.arc(mBuf[mi0], mBuf[mi0 + 1], mBuf[mi0 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+      // 4 片绛红梅瓣从右梅枝疏落飘飞
+      for (var mpi = 0; mpi < st.extra.length; mpi++) {
+        var mp2 = st.extra[mpi];
+        mp2.age += dt;
+        mp2.x += (mp2.vx + Math.sin(time * 1.15 + mp2.ph) * 14) * sc * dt;
+        mp2.y += mp2.vy * sc * dt;
+        mp2.rot += mp2.spin * dt;
+        mp2.flip += mp2.flipSpd * dt;
+        if (mp2.y > h + 20 || mp2.x < -24) {
+          mp2.age = 0;
+          mp2.x = w * (0.78 + st.rnd() * 0.21);
+          mp2.y = h * (0.02 + st.rnd() * 0.36);
+        }
+        var mpa = readingAlpha(mp2.x, mp2.y, w, h) * Math.min(1, mp2.age * 1.6);
+        g.save();
+        g.translate(mp2.x, mp2.y);
+        g.rotate(mp2.rot);
+        g.scale(1, Math.max(0.32, Math.abs(Math.cos(mp2.flip))));
+        g.fillStyle = "rgba(" + cPlum + "," + ((dark ? 0.68 : 0.78) * mpa).toFixed(3) + ")";
+        var pr = mp2.r;
+        g.beginPath();
+        g.ellipse(0, 0, pr * 0.95, pr * 0.68, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+      // 融雪水滴定时轻落未冻溪面 (0.42, 0.89) 泛起清透冰青涟漪
+      if (st.drip) {
+        st.drip.cd -= dt;
+        if (st.drip.cd <= 0) {
+          st.drip.cd = 2.1 + st.rnd() * 1.6;
+          var du = 0.24 + st.rnd() * 0.30;
+          var dv = 0.84 + st.rnd() * 0.11;
+          var dp = hasArt ? imgToScreen(du, dv, w, h) : [w * du, h * dv];
+          addRipple(st, dp[0], dp[1], (20 + st.rnd() * 12) * sc, 2.2);
+        }
+      }
+    } else if (p === "celadon-tea") {
+      var teaPt = hasArt ? imgToScreen(st.teaCenter[0], st.teaCenter[1], w, h) : [w * st.teaCenter[0], h * st.teaCenter[1]];
+      var canPt = hasArt ? imgToScreen(st.candlePos[0], st.candlePos[1], w, h) : [w * st.candlePos[0], h * st.candlePos[1]];
+      var cSmoke = dark ? "182,212,214" : "248,250,246";
+      var cCandle = dark ? "255,198,118" : "246,184,96";
+      var cDustT = dark ? "202,220,214" : "152,164,152";
+      // 暖烛微呼吸晕（严格对位烛焰中心，幅度极克制）
+      var cFlk = 0.5 + 0.5 * Math.sin(time * 2.4) * Math.cos(time * 1.3 + 0.7);
+      drawGlowDot(g, canPt[0], canPt[1], (34 + cFlk * 10) * sc, cCandle, (dark ? 0.30 : 0.15) + cFlk * (dark ? 0.12 : 0.06));
+      // 4 团柔雾沿杯口螺旋袅袅升散
+      var teaMist = ensureFxMistSprite(cSmoke);
+      if (teaMist) {
+        for (var tpi = 0; tpi < st.extra.length; tpi++) {
+          var pf = st.extra[tpi];
+          pf.life += pf.spd * dt;
+          if (pf.life >= 1) pf.life -= 1;
+          var env = Math.sin(pf.life * Math.PI);
+          var pxT = teaPt[0] + pf.ox + Math.sin(time * 0.75 + pf.ph + pf.life * 3.2) * pf.sway * (0.4 + pf.life);
+          var pyT = teaPt[1] - (10 + pf.life * 145) * sc;
+          var pSzT = pf.sz * (0.65 + pf.life * 0.95);
+          var pAlT = env * (dark ? 0.16 : 0.24) * (0.45 + 0.55 * readingAlpha(pxT, pyT, w, h));
+          g.save();
+          g.globalAlpha = pAlT;
+          g.drawImage(teaMist, pxT - pSzT * 0.5, pyT - pSzT * 0.32, pSzT, pSzT * 0.64);
+          g.restore();
+        }
+      }
+      // 3 缕细丝茶烟（轻灵贝塞尔曲线，不遮挡中区正文）
+      g.lineCap = "round";
+      var dBufT = st.dustBuf, dCntT = 0;
+      for (var ti = 0; ti < st.items.length; ti++) {
+        var itT = st.items[ti];
+        if (itT.kind === "wisp") {
+          var wBaseX = teaPt[0] + (itT.idx - 1) * 11 * sc;
+          var wBaseY = teaPt[1] - 4 * sc;
+          var s1 = Math.sin(time * 0.92 + itT.ph) * itT.amp;
+          var s2 = Math.cos(time * 0.74 + itT.ph * 1.3) * itT.amp * 1.35;
+          var wAl = (dark ? 0.18 : 0.26) * (0.72 + 0.28 * Math.sin(time * 0.6 + itT.ph));
+          g.strokeStyle = "rgba(" + cSmoke + "," + wAl.toFixed(3) + ")";
+          g.lineWidth = (2.8 - itT.idx * 0.5) * sc;
+          g.beginPath();
+          g.moveTo(wBaseX, wBaseY);
+          g.bezierCurveTo(
+            wBaseX + s1, wBaseY - itT.hLen * 0.34,
+            wBaseX - s2, wBaseY - itT.hLen * 0.68,
+            wBaseX + s1 * 0.65, wBaseY - itT.hLen
+          );
+          g.stroke();
+        } else {
+          itT.x += (itT.vx + Math.sin(time * 0.7 + itT.ph) * 4) * dt;
+          itT.y += itT.vy * dt;
+          if (itT.y < 14) itT.y = h - 18;
+          if (readingAlpha(itT.x, itT.y, w, h) > 0.16 && dCntT + 3 <= dBufT.length) {
+            dBufT[dCntT] = itT.x; dBufT[dCntT + 1] = itT.y; dBufT[dCntT + 2] = itT.r; dCntT += 3;
+          }
+        }
+      }
+      if (dCntT) {
+        g.fillStyle = "rgba(" + cDustT + "," + (dark ? "0.28" : "0.24") + ")";
+        g.beginPath();
+        for (var di0 = 0; di0 < dCntT; di0 += 3) {
+          g.moveTo(dBufT[di0] + dBufT[di0 + 2], dBufT[di0 + 1]);
+          g.arc(dBufT[di0], dBufT[di0 + 1], dBufT[di0 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+    } else if (p === "orchid-pavilion") {
+      var cOrch = dark ? "230,224,158" : "224,206,112";
+      var cFlfO = dark ? "184,218,196" : "238,246,232";
+      var cGltO = dark ? "196,232,226" : "255,252,238";
+      var oCov = st.cover;
+      // 曲水微光 5 处轻闪烁
+      for (var og = 0; og < st.glints.length; og++) {
+        var gpO = st.glints[og];
+        var sptO = hasArt ? imgToScreen(gpO[0], gpO[1], w, h) : [w * gpO[0], h * gpO[1]];
+        var gPul = 0.5 + 0.5 * Math.sin(time * 1.9 + gpO[2]);
+        drawGlowDot(g, sptO[0], sptO[1], (12 + gPul * 8) * sc, cGltO, (dark ? 0.18 : 0.24) * gPul);
+      }
+      var fBufO = st.fluffBuf, fCntO = 0;
+      for (var oi = 0; oi < st.items.length; oi++) {
+        var oit = st.items[oi];
+        if (oit.kind === "orchid") {
+          oit.age += dt;
+          if (oit.afloat > 0) {
+            oit.afloat += dt;
+            oit.x -= 11 * sc * dt;
+            oit.y += 7 * sc * dt;
+            oit.rot += 0.22 * dt;
+          } else {
+            oit.x += (oit.vx + Math.sin(time * 1.05 + oit.ph) * 10) * sc * dt;
+            oit.y += oit.vy * sc * dt;
+            oit.rot += oit.spin * dt;
+            oit.flip += oit.flipSpd * dt;
+            var ou = oCov ? (oCov.ox + oit.x * oCov.sx / w) : (oit.x / Math.max(1, w));
+            var ov = oCov ? (oCov.oy + oit.y * oCov.sy / h) : (oit.y / Math.max(1, h));
+            if (ou > 0.28 && ou < 0.72 && ov >= 0.74 && ov <= 0.94) {
+              oit.afloat = dt;
+              addRipple(st, oit.x, oit.y, 20 * sc, 2.0);
+            }
+          }
+          if (oit.y > h + 22 || oit.x < -22 || oit.afloat >= 2.8) {
+            oit.age = 0;
+            oit.afloat = 0;
+            oit.x = w * (0.70 + st.rnd() * 0.26);
+            oit.y = h * (0.28 + st.rnd() * 0.36);
+          }
+          var oa = readingAlpha(oit.x, oit.y, w, h) * Math.min(1, oit.age * 1.6, 2.8 - oit.afloat);
+          g.save();
+          g.translate(oit.x, oit.y);
+          if (oit.afloat) g.scale(1, 0.42);
+          g.rotate(oit.rot);
+          if (!oit.afloat) g.scale(1, Math.max(0.35, Math.abs(Math.cos(oit.flip))));
+          g.fillStyle = "rgba(" + cOrch + "," + ((dark ? 0.66 : 0.80) * oa).toFixed(3) + ")";
+          var or2 = oit.r;
+          g.beginPath();
+          g.moveTo(0, -or2);
+          g.quadraticCurveTo(or2 * 0.68, 0, 0, or2);
+          g.quadraticCurveTo(-or2 * 0.68, 0, 0, -or2);
+          g.fill();
+          g.restore();
+        } else {
+          oit.x += (oit.vx + Math.sin(time * 0.85 + oit.ph) * 8) * dt * sc;
+          oit.y += (oit.vy + Math.cos(time * 0.65 + oit.ph) * 4) * dt * sc;
+          if (oit.x < -14) { oit.x = w + 10; oit.y = h * (0.14 + st.rnd() * 0.76); }
+          if (readingAlpha(oit.x, oit.y, w, h) > 0.16 && fCntO + 3 <= fBufO.length) {
+            fBufO[fCntO] = oit.x; fBufO[fCntO + 1] = oit.y; fBufO[fCntO + 2] = oit.r; fCntO += 3;
+          }
+        }
+      }
+      if (fCntO) {
+        g.fillStyle = "rgba(" + cFlfO + "," + (dark ? "0.30" : "0.42") + ")";
+        g.beginPath();
+        for (var oi0 = 0; oi0 < fCntO; oi0 += 3) {
+          g.moveTo(fBufO[oi0] + fBufO[oi0 + 2], fBufO[oi0 + 1]);
+          g.arc(fBufO[oi0], fBufO[oi0 + 1], fBufO[oi0 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+      // 2 只工笔轻蝶在右下春兰花丛 (0.84, 0.64) 附近振翅漫游
+      var natSheetO = hasArt ? ensureSpriteSheet("nature") : null;
+      for (var bfi = 0; bfi < st.butterflies.length; bfi++) {
+        var bf = st.butterflies[bfi];
+        var bang = time * bf.spd + bf.ph;
+        var bu = bf.cu + Math.cos(bang) * bf.ru;
+        var bv = bf.cv + Math.sin(bang * 1.5) * bf.rv;
+        var bpt = hasArt ? imgToScreen(bu, bv, w, h) : [w * bu, h * bv];
+        var flapO = 0.34 + 0.66 * Math.abs(Math.sin(time * 6.2 + bf.ph));
+        var bRot = Math.atan2(Math.cos(bang * 1.5) * bf.rv * 1.5 * bf.spd, -Math.sin(bang) * bf.ru * bf.spd) * 0.28;
+        g.save();
+        g.translate(bpt[0], bpt[1]);
+        g.rotate(bRot);
+        g.scale(flapO, 1);
+        if (natSheetO) {
+          g.globalAlpha = (dark ? 0.72 : 0.84) * readingAlpha(bpt[0], bpt[1], w, h);
+          g.drawImage(natSheetO, bf.col * 128, 128, 128, 128, -bf.sz * 0.5, -bf.sz * 0.5, bf.sz, bf.sz);
+        } else {
+          g.fillStyle = "rgba(" + cOrch + ",0.72)";
+          g.beginPath();
+          g.ellipse(-bf.sz * 0.16, 0, bf.sz * 0.22, bf.sz * 0.15, -0.3, 0, Math.PI * 2);
+          g.ellipse(bf.sz * 0.16, 0, bf.sz * 0.22, bf.sz * 0.15, 0.3, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
+      // 曲水自然轻涟漪保底（确保任意窗口裁切下水波不间断）
+      st.rippleTimer -= dt;
+      if (st.rippleTimer <= 0) {
+        st.rippleTimer = 2.6 + st.rnd() * 1.8;
+        var ruO = 0.36 + st.rnd() * 0.30;
+        var rvO = 0.80 + st.rnd() * 0.14;
+        var rpO = hasArt ? imgToScreen(ruO, rvO, w, h) : [w * ruO, h * rvO];
+        addRipple(st, rpO[0], rpO[1], (18 + st.rnd() * 10) * sc, 2.1);
+      }
+    } else if (p === "autumn-egret") {
+      var mCols = dark
+        ? ["226,118,86", "218,158,92", "194,104,78"]
+        : ["204,82,52", "214,132,58", "178,74,56"];
+      var cFlfA = dark ? "226,216,196" : "248,242,226";
+      var cGltA = dark ? "236,204,158" : "255,248,228";
+      var aCov = st.cover;
+      for (var ag = 0; ag < st.glints.length; ag++) {
+        var gpA = st.glints[ag];
+        var sptA = hasArt ? imgToScreen(gpA[0], gpA[1], w, h) : [w * gpA[0], h * gpA[1]];
+        var gPulA = 0.5 + 0.5 * Math.sin(time * 1.6 + gpA[2]);
+        drawGlowDot(g, sptA[0], sptA[1], (14 + gPulA * 8) * sc, cGltA, (dark ? 0.16 : 0.20) * gPulA);
+      }
+      var fBufA = st.fluffBuf, fCntA = 0;
+      for (var ai2 = 0; ai2 < st.items.length; ai2++) {
+        var ait = st.items[ai2];
+        if (ait.kind === "maple") {
+          ait.age += dt;
+          if (ait.afloat > 0) {
+            ait.afloat += dt;
+            ait.x -= 8 * sc * dt;
+            ait.y += 2.5 * sc * dt;
+            ait.rot += 0.18 * dt;
+          } else {
+            ait.x += (ait.vx + Math.sin(time * 1.0 + ait.ph) * 15) * sc * dt;
+            ait.y += ait.vy * (0.85 + 0.25 * Math.sin(ait.flip)) * sc * dt;
+            ait.rot += ait.spin * dt;
+            ait.flip += ait.flipSpd * dt;
+            var au = aCov ? (aCov.ox + ait.x * aCov.sx / w) : (ait.x / Math.max(1, w));
+            var av = aCov ? (aCov.oy + ait.y * aCov.sy / h) : (ait.y / Math.max(1, h));
+            if (av >= 0.76 + 0.04 * ait.tone && av <= 0.94 && (au < 0.74 || au > 0.93)) {
+              ait.afloat = dt;
+              addRipple(st, ait.x, ait.y, 24 * sc, 2.2);
+            }
+          }
+          if (ait.y > h + 24 || ait.x < -28 || ait.afloat >= 3.2) {
+            ait.age = 0;
+            ait.afloat = 0;
+            var spawnU = 0.76 + st.rnd() * 0.21;
+            var spawnV = 0.06 + st.rnd() * 0.24;
+            var spA = hasArt ? imgToScreen(spawnU, spawnV, w, h) : [w * spawnU, h * spawnV];
+            ait.x = spA[0];
+            ait.y = spA[1];
+          }
+          var aa = readingAlpha(ait.x, ait.y, w, h) * Math.min(1, ait.age * 1.5, 3.2 - ait.afloat);
+          g.save();
+          g.translate(ait.x, ait.y);
+          if (ait.afloat) g.scale(1, 0.38);
+          g.rotate(ait.rot);
+          if (!ait.afloat) g.scale(1, Math.max(0.32, Math.abs(Math.cos(ait.flip))));
+          g.fillStyle = "rgba(" + mCols[ait.tone] + "," + ((dark ? 0.72 : 0.80) * aa).toFixed(3) + ")";
+          // 轻简五裂红枫轮廓
+          var mr = ait.r;
+          g.beginPath();
+          g.moveTo(0, -mr);
+          g.lineTo(mr * 0.26, -mr * 0.35);
+          g.lineTo(mr * 0.92, -mr * 0.30);
+          g.lineTo(mr * 0.42, mr * 0.14);
+          g.lineTo(mr * 0.62, mr * 0.82);
+          g.lineTo(0, mr * 0.42);
+          g.lineTo(-mr * 0.62, mr * 0.82);
+          g.lineTo(-mr * 0.42, mr * 0.14);
+          g.lineTo(-mr * 0.92, -mr * 0.30);
+          g.lineTo(-mr * 0.26, -mr * 0.35);
+          g.closePath();
+          g.fill();
+          g.restore();
+        } else {
+          ait.x += (ait.vx + Math.sin(time * 0.8 + ait.ph) * 7) * sc * dt;
+          ait.y += (ait.vy + Math.cos(time * 0.7 + ait.ph) * 4) * sc * dt;
+          if (ait.x < -16 || ait.x > w + 16 || ait.y < h * 0.25) {
+            ait.x = (ai2 % 2 === 0) ? w * (0.02 + st.rnd() * 0.18) : w * (0.84 + st.rnd() * 0.14);
+            ait.y = h * (0.64 + st.rnd() * 0.28);
+          }
+          if (readingAlpha(ait.x, ait.y, w, h) > 0.14 && fCntA + 3 <= fBufA.length) {
+            fBufA[fCntA] = ait.x; fBufA[fCntA + 1] = ait.y; fBufA[fCntA + 2] = ait.r; fCntA += 3;
+          }
+        }
+      }
+      if (fCntA) {
+        g.fillStyle = "rgba(" + cFlfA + "," + (dark ? "0.34" : "0.52") + ")";
+        g.beginPath();
+        for (var ai0 = 0; ai0 < fCntA; ai0 += 3) {
+          g.moveTo(fBufA[ai0] + fBufA[ai0 + 2], fBufA[ai0 + 1]);
+          g.arc(fBufA[ai0], fBufA[ai0 + 1], fBufA[ai0 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+      st.rippleTimer -= dt;
+      if (st.rippleTimer <= 0) {
+        st.rippleTimer = 2.8 + st.rnd() * 1.8;
+        var ruA = 0.16 + st.rnd() * 0.52;
+        var rvA = 0.78 + st.rnd() * 0.15;
+        var rpA = hasArt ? imgToScreen(ruA, rvA, w, h) : [w * ruA, h * rvA];
+        addRipple(st, rpA[0], rpA[1], (22 + st.rnd() * 12) * sc, 2.3);
+      }
+    } else if (p === "pine-moon") {
+      var mPt = hasArt ? imgToScreen(st.moonPos[0], st.moonPos[1], w, h) : [w * st.moonPos[0], h * st.moonPos[1]];
+      var rPt = hasArt ? imgToScreen(st.reflectPos[0], st.reflectPos[1], w, h) : [w * st.reflectPos[0], h * st.reflectPos[1]];
+      var cMoon = dark ? "216,236,248" : "255,252,238";
+      var cPine = dark ? "132,196,174" : "58,112,96";
+      var cDustP = dark ? "184,218,224" : "144,174,172";
+      // 淡月柔和清辉（绝不刺眼，仅微弱呼吸）
+      var mPul = 0.5 + 0.5 * Math.sin(time * 0.9);
+      drawGlowDot(g, mPt[0], mPt[1], (52 + mPul * 12) * sc, cMoon, (dark ? 0.24 : 0.16) + mPul * 0.06);
+      // 3 层山腰慢漂薄岚
+      var pmMist = ensureFxMistSprite(dark ? "132,174,192" : "234,242,240");
+      if (pmMist) {
+        for (var pmi = 0; pmi < st.extra.length; pmi++) {
+          var ml2 = st.extra[pmi];
+          ml2.u += ml2.vx * dt;
+          if (ml2.u > 0.96) ml2.u = -0.10;
+          var mpS = hasArt ? imgToScreen(ml2.u, ml2.v, w, h) : [w * ml2.u, h * ml2.v];
+          var mAl = (dark ? 0.14 : 0.22) * (0.72 + 0.28 * Math.sin(time * 0.45 + ml2.ph)) * (0.35 + 0.65 * readingAlpha(mpS[0], mpS[1], w, h));
+          g.save();
+          g.globalAlpha = mAl;
+          g.drawImage(pmMist, mpS[0] - ml2.mw * 0.5, mpS[1] - ml2.mh * 0.5, ml2.mw, ml2.mh);
+          g.restore();
+        }
+      }
+      // 水中月影 4 处碎银轻晃
+      for (var rg = 0; rg < 4; rg++) {
+        var gxP = rPt[0] + Math.sin(time * (1.2 + rg * 0.25) + rg * 1.7) * (8 + rg * 5) * sc;
+        var gyP = rPt[1] + (rg - 1.5) * 9 * sc;
+        var gAlP = (dark ? 0.24 : 0.20) * (0.55 + 0.45 * Math.sin(time * 2.1 + rg * 1.4));
+        g.strokeStyle = "rgba(" + cMoon + "," + gAlP.toFixed(3) + ")";
+        g.lineWidth = Math.max(1.0, (1.6 - rg * 0.2) * sc);
+        g.beginPath();
+        var hwP = (14 - rg * 2.2) * sc;
+        g.moveTo(gxP - hwP, gyP);
+        g.lineTo(gxP + hwP, gyP);
+        g.stroke();
+      }
+      // 6 枚松针随风斜掠 + 8 粒边缘微尘合批
+      var dBufP = st.dustBuf, dCntP = 0;
+      g.lineCap = "round";
+      for (var pni = 0; pni < st.items.length; pni++) {
+        var pit = st.items[pni];
+        if (pit.kind === "needle") {
+          pit.x += (pit.vx + Math.sin(time * 1.1 + pit.ph) * 9) * sc * dt;
+          pit.y += pit.vy * sc * dt;
+          pit.rot += pit.spin * dt;
+          if (pit.y > h + 20 || pit.x < -20) {
+            var suP = 0.66 + st.rnd() * 0.28;
+            var svP = 0.18 + st.rnd() * 0.28;
+            var spP = hasArt ? imgToScreen(suP, svP, w, h) : [w * suP, h * svP];
+            pit.x = spP[0];
+            pit.y = spP[1];
+          }
+          var pna = readingAlpha(pit.x, pit.y, w, h);
+          g.save();
+          g.translate(pit.x, pit.y);
+          g.rotate(pit.rot);
+          g.strokeStyle = "rgba(" + cPine + "," + ((dark ? 0.56 : 0.66) * pna).toFixed(3) + ")";
+          g.lineWidth = Math.max(1.0, 1.3 * sc);
+          g.beginPath();
+          g.moveTo(-pit.len * 0.5, 0);
+          g.lineTo(pit.len * 0.5, 0);
+          g.stroke();
+          g.restore();
+        } else {
+          pit.x += (pit.vx + Math.sin(time * 0.7 + pit.ph) * 4) * dt;
+          pit.y += pit.vy * dt;
+          if (pit.y < 14) pit.y = h - 18;
+          if (readingAlpha(pit.x, pit.y, w, h) > 0.16 && dCntP + 3 <= dBufP.length) {
+            dBufP[dCntP] = pit.x; dBufP[dCntP + 1] = pit.y; dBufP[dCntP + 2] = pit.r; dCntP += 3;
+          }
+        }
+      }
+      if (dCntP) {
+        g.fillStyle = "rgba(" + cDustP + "," + (dark ? "0.28" : "0.24") + ")";
+        g.beginPath();
+        for (var pi0 = 0; pi0 < dCntP; pi0 += 3) {
+          g.moveTo(dBufP[pi0] + dBufP[pi0 + 2], dBufP[pi0 + 1]);
+          g.arc(dBufP[pi0], dBufP[pi0 + 1], dBufP[pi0 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+    } else if (p === "suzhou-garden") {
+      var lPt = hasArt ? imgToScreen(st.lanternPos[0], st.lanternPos[1], w, h) : [w * st.lanternPos[0], h * st.lanternPos[1]];
+      var cLan = dark ? "255,212,134" : "248,204,116";
+      var cCrab1 = dark ? "244,186,192" : "222,154,158";
+      var cCrab2 = dark ? "252,226,228" : "244,202,204";
+      var cGltS = dark ? "196,232,228" : "255,252,240";
+      var cDustS = dark ? "204,224,218" : "152,172,164";
+      var cBirdS = dark ? "174,198,214" : "96,112,122";
+      var sCov = st.cover;
+      // 水榭单盏鹅黄暖灯柔光呼吸（精确居中于 (0.662, 0.491)，夜晚格外温润）
+      var lPul = 0.5 + 0.5 * Math.sin(time * 1.85);
+      drawGlowDot(g, lPt[0], lPt[1], (34 + lPul * 10) * sc, cLan, (dark ? 0.34 : 0.16) + lPul * (dark ? 0.14 : 0.06));
+      // 澄池 5 处细腻碎光轻闪
+      for (var sg = 0; sg < st.glints.length; sg++) {
+        var gpS = st.glints[sg];
+        var sptS = hasArt ? imgToScreen(gpS[0], gpS[1], w, h) : [w * gpS[0], h * gpS[1]];
+        var gPulS = 0.5 + 0.5 * Math.sin(time * 1.7 + gpS[2]);
+        drawGlowDot(g, sptS[0], sptS[1], (12 + gPulS * 7) * sc, cGltS, (dark ? 0.17 : 0.22) * gPulS);
+      }
+      // 西府海棠落瓣（触开阔澄池起涟漪并顺波轻漂）+ 穿廊日光微尘合批
+      var dBufS = st.dustBuf, dCntS = 0;
+      for (var si2 = 0; si2 < st.items.length; si2++) {
+        var sit = st.items[si2];
+        if (sit.kind === "crab") {
+          sit.age += dt;
+          if (sit.afloat > 0) {
+            sit.afloat += dt;
+            sit.x += 7 * sc * dt;
+            sit.y += 2.2 * sc * dt;
+            sit.rot += 0.20 * dt;
+          } else {
+            sit.x += (sit.vx + Math.sin(time * 1.15 + sit.ph) * 11) * sc * dt;
+            sit.y += sit.vy * (0.88 + 0.22 * Math.sin(sit.flip)) * sc * dt;
+            sit.rot += sit.spin * dt;
+            sit.flip += sit.flipSpd * dt;
+            var su = sCov ? (sCov.ox + sit.x * sCov.sx / w) : (sit.x / Math.max(1, w));
+            var sv = sCov ? (sCov.oy + sit.y * sCov.sy / h) : (sit.y / Math.max(1, h));
+            if (su >= 0.40 && su <= 0.66 && sv >= 0.785 + 0.03 * sit.tone && sv <= 0.955) {
+              sit.afloat = dt;
+              addRipple(st, sit.x, sit.y, 21 * sc, 2.1);
+            }
+          }
+          if (sit.y > h + 20 || sit.x > w + 24 || sit.x < -24 || sit.afloat >= 3.0) {
+            sit.age = 0;
+            sit.afloat = 0;
+            var spawnSu = 0.245 + st.rnd() * 0.130;
+            var spawnSv = 0.385 + st.rnd() * 0.215;
+            var spS = hasArt ? imgToScreen(spawnSu, spawnSv, w, h) : [w * spawnSu, h * spawnSv];
+            sit.x = spS[0];
+            sit.y = spS[1];
+          }
+          var saS = readingAlpha(sit.x, sit.y, w, h) * Math.min(1, sit.age * 1.6, 3.0 - sit.afloat);
+          g.save();
+          g.translate(sit.x, sit.y);
+          if (sit.afloat) g.scale(1, 0.40);
+          g.rotate(sit.rot);
+          if (!sit.afloat) g.scale(1, Math.max(0.32, Math.abs(Math.cos(sit.flip))));
+          g.fillStyle = "rgba(" + (sit.tone ? cCrab2 : cCrab1) + "," + ((dark ? 0.68 : 0.80) * saS).toFixed(3) + ")";
+          var cr2 = sit.r;
+          g.beginPath();
+          g.ellipse(0, 0, cr2 * 0.92, cr2 * 0.66, 0, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        } else {
+          sit.x += (sit.vx + Math.sin(time * 0.75 + sit.ph) * 5) * dt;
+          sit.y += sit.vy * dt;
+          if (sit.y < 14) sit.y = h * 0.82;
+          if (readingAlpha(sit.x, sit.y, w, h) > 0.16 && dCntS + 3 <= dBufS.length) {
+            dBufS[dCntS] = sit.x; dBufS[dCntS + 1] = sit.y; dBufS[dCntS + 2] = sit.r; dCntS += 3;
+          }
+        }
+      }
+      if (dCntS) {
+        g.fillStyle = "rgba(" + cDustS + "," + (dark ? "0.28" : "0.24") + ")";
+        g.beginPath();
+        for (var si0 = 0; si0 < dCntS; si0 += 3) {
+          g.moveTo(dBufS[si0] + dBufS[si0 + 2], dBufS[si0 + 1]);
+          g.arc(dBufS[si0], dBufS[si0 + 1], dBufS[si0 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+      // 2 只工笔小蝶绕海棠花梢至曲桥池畔轻盈飞舞
+      var natSheetS = hasArt ? ensureSpriteSheet("nature") : null;
+      for (var sbi = 0; sbi < st.butterflies.length; sbi++) {
+        var sbf = st.butterflies[sbi];
+        var sbAng = time * sbf.spd + sbf.ph;
+        var sbu = sbf.cu + Math.cos(sbAng) * sbf.ru;
+        var sbv = sbf.cv + Math.sin(sbAng * 1.45) * sbf.rv;
+        var sbPt = hasArt ? imgToScreen(sbu, sbv, w, h) : [w * sbu, h * sbv];
+        var sbFlap = 0.34 + 0.66 * Math.abs(Math.sin(time * 6.0 + sbf.ph));
+        g.save();
+        g.translate(sbPt[0], sbPt[1]);
+        g.scale(sbFlap, 1);
+        if (natSheetS) {
+          g.globalAlpha = (dark ? 0.70 : 0.82) * readingAlpha(sbPt[0], sbPt[1], w, h);
+          g.drawImage(natSheetS, sbf.col * 128, 128, 128, 128, -sbf.sz * 0.5, -sbf.sz * 0.5, sbf.sz, sbf.sz);
+        } else {
+          g.fillStyle = "rgba(" + cCrab2 + ",0.72)";
+          g.beginPath();
+          g.ellipse(-sbf.sz * 0.16, 0, sbf.sz * 0.22, sbf.sz * 0.15, -0.3, 0, Math.PI * 2);
+          g.ellipse(sbf.sz * 0.16, 0, sbf.sz * 0.22, sbf.sz * 0.15, 0.3, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
+      // 2 只高空远景水墨轻燕（低对比淡墨，轻盈掠过天际留白）
+      g.lineCap = "round";
+      for (var swi = 0; swi < st.swallows.length; swi++) {
+        var sw2 = st.swallows[swi];
+        sw2.u += sw2.vu * dt;
+        if (sw2.u > 0.72) sw2.u = 0.26;
+        var swV = sw2.v + Math.sin(time * 0.9 + sw2.ph) * 0.014;
+        var swPt = hasArt ? imgToScreen(sw2.u, swV, w, h) : [w * sw2.u, h * swV];
+        var envSw = Math.sin(Math.max(0, Math.min(1, (sw2.u - 0.26) / 0.46)) * Math.PI);
+        var wingY = Math.sin(time * sw2.flap + sw2.ph) * sw2.span * 0.42;
+        g.strokeStyle = "rgba(" + cBirdS + "," + ((dark ? 0.36 : 0.42) * envSw * (0.45 + 0.55 * readingAlpha(swPt[0], swPt[1], w, h))).toFixed(3) + ")";
+        g.lineWidth = Math.max(1.0, 1.2 * sc);
+        g.beginPath();
+        g.moveTo(swPt[0] - sw2.span, swPt[1] - wingY);
+        g.quadraticCurveTo(swPt[0] - sw2.span * 0.4, swPt[1] - sw2.span * 0.34, swPt[0], swPt[1]);
+        g.quadraticCurveTo(swPt[0] + sw2.span * 0.4, swPt[1] - sw2.span * 0.34, swPt[0] + sw2.span, swPt[1] - wingY);
+        g.stroke();
+      }
+      // 澄池自然轻涟漪保底（避开桥基/石墩/荷叶）
+      st.rippleTimer -= dt;
+      if (st.rippleTimer <= 0) {
+        st.rippleTimer = 2.5 + st.rnd() * 1.8;
+        var ruS = 0.42 + st.rnd() * 0.23;
+        var rvS = 0.79 + st.rnd() * 0.16;
+        var rpS = hasArt ? imgToScreen(ruS, rvS, w, h) : [w * ruS, h * rvS];
+        addRipple(st, rpS[0], rpS[1], (20 + st.rnd() * 12) * sc, 2.2);
+      }
     }
     if (st.rings) {
       glRippleBuf.fill(0);
       var cov = st.cover;
-      var tint = p === "ink-koi" ? cWat : (p === "peach-blossom" ? colsP[0] : cRn);
+      var tint = p === "ink-koi" ? cWat
+        : (p === "peach-blossom" ? colsP[0]
+          : (p === "plum-snow" ? (dark ? "186,214,234" : "104,136,158")
+            : (p === "orchid-pavilion" ? (dark ? "174,218,202" : "96,144,124")
+              : (p === "autumn-egret" ? (dark ? "214,196,172" : "136,118,98")
+                : (p === "suzhou-garden" ? (dark ? "180,218,214" : "96,142,138") : cRn)))));
       var isRainScene = p === "rain-ripple";
       var hiTint = dark ? "228,248,255" : "255,253,246";
       var dkTint = dark ? "196,236,252" : "16,48,70";
@@ -4463,8 +5579,8 @@
     if (fxCanvasEl.style.filter !== filterCss) fxCanvasEl.style.filter = filterCss;
     if (fxCanvasEl.style.transform !== blurScaleCss) fxCanvasEl.style.transform = blurScaleCss;
 
-    // 前景粒子/雨丝/水波柔和半透明，DPR 钳制 1.25 即可在高分屏省下 31% 像素填充与上传带宽，清晰度无损
-    var fxDpr = Math.min(1.25, window.devicePixelRatio || 1);
+    // 前景粒子/雨丝/水波在主流高分屏以最高 1.75x 渲染，兼顾细腻锐利与低填充开销
+    var fxDpr = Math.min(1.75, window.devicePixelRatio || 1);
     var nextKey = preset + "|" + (dark ? "d" : "l") + "|" + w + "x" + h + "@" + fxDpr;
     if (nextKey !== fxKey || !fxState) {
       fxKey = nextKey;
@@ -4488,7 +5604,7 @@
     "#agp-wallpaper-root{position:fixed;inset:0;pointer-events:none;overflow:hidden;display:none;isolation:isolate;transition:opacity .25s ease}",
     "#agp-wallpaper-root.on{display:block}",
     "#agp-wallpaper-root .agp-wp-canvas,#agp-wallpaper-root .agp-wp-art,#agp-wallpaper-root .agp-wp-gl,#agp-wallpaper-root .agp-wp-veil,#agp-wallpaper-root .agp-wp-fx,#agp-wallpaper-root .agp-wp-img{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}",
-    "#agp-wallpaper-root .agp-wp-art{object-fit:cover;object-position:center center}",
+    "#agp-wallpaper-root .agp-wp-art{object-fit:cover;object-position:center center;transition:opacity .21s ease,filter .42s ease}",
     "#agp-wallpaper-root .agp-wp-canvas.show,#agp-wallpaper-root .agp-wp-art.show,#agp-wallpaper-root .agp-wp-gl.show,#agp-wallpaper-root .agp-wp-fx.show,#agp-wallpaper-root .agp-wp-img.show{display:block}",
     "#agp-wallpaper-root[data-mode='blend']{z-index:9990;mix-blend-mode:multiply}",
     "#agp-wallpaper-root[data-mode='blend'][data-theme='dark']{mix-blend-mode:screen}",
@@ -4532,8 +5648,8 @@
     "body[data-agp-wp-clear='1'] [data-agp-wp-sidebar='1'],body[data-agp-wp-clear='1'] aside:not([data-agp-wp-sidebar='1'] *),body[data-agp-wp-clear='1'] nav:not([data-agp-wp-sidebar='1'] *){background-color:rgba(251,248,241,0.56)!important;-webkit-backdrop-filter:blur(14px) saturate(1.12)!important;backdrop-filter:blur(14px) saturate(1.12)!important;border-right:1px solid rgba(154,138,112,0.18)!important}",
     "body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] #root,body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] main,body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] [data-agp-wp-main='1'],body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] [class*='shell-canvas'],body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] [class*='bg-background']{background-color:rgba(16,20,28,var(--agp-wp-scrim,0.68))!important}",
     "body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] [data-agp-wp-sidebar='1'],body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] aside:not([data-agp-wp-sidebar='1'] *),body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] nav:not([data-agp-wp-sidebar='1'] *){background-color:rgba(16,20,28,0.58)!important;-webkit-backdrop-filter:blur(14px) saturate(1.12)!important;backdrop-filter:blur(14px) saturate(1.12)!important;border-right:1px solid rgba(130,156,188,0.18)!important}",
-    // 扩展双星芒菜单：加入顶部双标签页与紧凑型 2 列壁纸选择器（一屏完整展示零滚动）
-    ".agp-skin-menu.agp-wp-enhanced{width:248px;max-height:min(86vh,600px)}",
+    // 扩展双星芒菜单：加入顶部双标签页与紧凑型 2 列壁纸选择器（10 套中式标准高度无滚一屏展示，矮屏自动分页）
+    ".agp-skin-menu.agp-wp-enhanced{width:min(248px,calc(100vw - 16px));max-height:min(86vh,600px);box-sizing:border-box}",
     ".agp-wp-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:2px 4px 5px;border-bottom:1px solid var(--agp-border,rgba(20,40,70,.10));margin-bottom:3px}",
     ".agp-wp-tab{position:relative;border:0;border-radius:7px;padding:4px 6px;font:12px/1.2 inherit;font-weight:600;background:transparent;color:inherit;opacity:.68;cursor:pointer;transition:all .14s ease}",
     ".agp-wp-tab:hover{background:var(--agp-hover,rgba(90,120,170,.10));opacity:1}",
@@ -4542,6 +5658,13 @@
     ".agp-wp-pane{display:none;flex-direction:column;gap:3px;padding:1px 2px 3px}",
     ".agp-wp-pane.open{display:flex}",
     ".agp-wp-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:1px 4px}",
+    ".agp-wp-theme-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:1px 4px}",
+    ".agp-wp-theme-grid .agp-wp-card{box-sizing:border-box;min-width:0;min-height:28px;padding:4px 6px;gap:5px;font-size:11.5px;line-height:1.2;position:relative}",
+    ".agp-wp-theme-grid .agp-wp-card.active::after{content:'';position:absolute;top:4px;right:4px;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.85}",
+    ".agp-wp-pager{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 4px 0}",
+    ".agp-wp-pager-btn{border:1px solid var(--agp-border,rgba(20,40,70,.12));border-radius:6px;padding:2px 9px;font:12px/1.1 inherit;background:transparent;color:inherit;cursor:pointer;opacity:.82}",
+    ".agp-wp-pager-btn:hover{background:var(--agp-hover,rgba(90,120,170,.12));opacity:1}",
+    ".agp-wp-pager-lbl{font-size:11px;opacity:.78;text-align:center;flex:1;user-select:none}",
     ".agp-wp-gtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:1px 4px}",
     ".agp-wp-gtab{position:relative;border:1px solid var(--agp-border,rgba(20,40,70,.10));border-radius:6px;padding:3px 4px;font:11px/1.2 inherit;background:transparent;color:inherit;opacity:.72;cursor:pointer;text-align:center}",
     ".agp-wp-gtab:hover{background:var(--agp-hover,rgba(90,120,170,.10));opacity:1}",
@@ -4625,6 +5748,29 @@
       imgEl = document.createElement("img");
       imgEl.className = "agp-wp-img";
       imgEl.alt = "";
+      // 内联隐藏 SVG feColorMatrix：为静态省电或 WebGL2 不可用时的日景原画提供精确「宣纸柔夜」染色
+      if (document.createElementNS) {
+        try {
+          var svgNs = "http://www.w3.org/2000/svg";
+          svgNightEl = document.createElementNS(svgNs, "svg");
+          svgNightEl.setAttribute("id", "agp-paper-night-svg");
+          svgNightEl.setAttribute("aria-hidden", "true");
+          svgNightEl.setAttribute("width", "0");
+          svgNightEl.setAttribute("height", "0");
+          svgNightEl.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
+          var defsEl = document.createElementNS(svgNs, "defs");
+          var filtEl = document.createElementNS(svgNs, "filter");
+          filtEl.setAttribute("id", "agp-paper-night");
+          filtEl.setAttribute("color-interpolation-filters", "sRGB");
+          svgNightMatEl = document.createElementNS(svgNs, "feColorMatrix");
+          svgNightMatEl.setAttribute("type", "matrix");
+          svgNightMatEl.setAttribute("values", "1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0");
+          filtEl.appendChild(svgNightMatEl);
+          defsEl.appendChild(filtEl);
+          svgNightEl.appendChild(defsEl);
+          rootEl.appendChild(svgNightEl);
+        } catch (e) { svgNightEl = svgNightMatEl = null; }
+      }
       rootEl.appendChild(canvasEl);
       rootEl.appendChild(artImgEl);
       rootEl.appendChild(glCanvasEl);
@@ -4646,6 +5792,30 @@
     } else if (!fileInputEl.isConnected && document.body) {
       document.body.appendChild(fileInputEl);
     }
+  }
+
+  /** 同步静态 <img> 宣纸柔夜 SVG feColorMatrix（与 GLSL applyPaperNight 同源亮度与色度参数） */
+  function syncPaperNightMatrix(preset) {
+    if (!svgNightMatEl) return false;
+    var key = preset || "plum-snow";
+    if (svgNightKey === key) return true;
+    var cfg = NIGHT_PRESET_CFG[key] || [0.35, 0.46, 0.16, 0.60];
+    var gain = cfg[0];
+    var chroma = cfg[1];
+    // 宣纸柔夜基础纸色 (paper) 与通道增益 (gain * tint)
+    var pR = 0.088, pG = 0.112, pB = 0.145;
+    var gR = gain * 0.88, gG = gain * 0.96, gB = gain * 1.12;
+    var lr = 0.2126, lg = 0.7152, lb = 0.0722;
+    // Mij = k*δij - (gain_i + k)*LUMA_j，bias_i = paper_i + gain_i
+    var m = [
+      chroma - (gR + chroma) * lr, -(gR + chroma) * lg, -(gR + chroma) * lb, 0, pR + gR,
+      -(gG + chroma) * lr, chroma - (gG + chroma) * lg, -(gG + chroma) * lb, 0, pG + gG,
+      -(gB + chroma) * lr, -(gB + chroma) * lg, chroma - (gB + chroma) * lb, 0, pB + gB,
+      0, 0, 0, 1, 0
+    ];
+    svgNightMatEl.setAttribute("values", m.map(function (v) { return v.toFixed(4); }).join(" "));
+    svgNightKey = key;
+    return true;
   }
 
   function renderWallpaper(forceRedraw) {
@@ -4735,9 +5905,16 @@
       canvasEl.classList.remove("show");
       artImgEl.classList.add("show");
       if (artImgEl.src !== artInfo.url) artImgEl.src = artInfo.url;
-      var artFilter = artInfo.synthDark
-        ? ((state.blur > 0 ? (filterCss + " ") : "") + "invert(0.89) hue-rotate(180deg) saturate(1.18) contrast(1.06) brightness(0.90)")
-        : filterCss;
+      var artFilter = filterCss;
+      if (artInfo.paperNight && dark) {
+        var useSvgNight = syncPaperNightMatrix(preset);
+        var nightCss = useSvgNight
+          ? "url(#agp-paper-night)"
+          : "invert(0.88) hue-rotate(180deg) saturate(0.72) contrast(0.78) brightness(0.76)";
+        artFilter = state.blur > 0 ? (nightCss + " " + filterCss) : nightCss;
+      } else if (artInfo.synthDark) {
+        artFilter = (state.blur > 0 ? (filterCss + " ") : "") + "invert(0.89) hue-rotate(180deg) saturate(1.18) contrast(1.06) brightness(0.90)";
+      }
       artImgEl.style.objectPosition = preset === "star-symphony" ? "93% 20%" : "";
       artImgEl.style.filter = artFilter;
       artImgEl.style.transform = blurScaleCss;
@@ -4766,7 +5943,8 @@
       if (g) {
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, w, h);
-        if (preset === "ink-koi") drawInkKoiScroll(g, w, h, dark);
+        if (DAY_ONLY_ART_SET[preset]) drawSongPlaceholder(g, w, h, preset, dark);
+        else if (preset === "ink-koi") drawInkKoiScroll(g, w, h, dark);
         else if (preset === "bamboo-wind") drawBambooScroll(g, w, h, dark);
         else if (preset === "peach-blossom") drawPeachScroll(g, w, h, dark);
         else if (preset === "rain-ripple") drawRainRippleScroll(g, w, h, dark);
@@ -4910,6 +6088,9 @@
       card.type = "button";
       var active = state.enabled && state.preset === p.id;
       card.className = "agp-wp-card" + (active ? " active" : "");
+      card.setAttribute("data-wp-preset", p.id);
+      card.setAttribute("role", "radio");
+      card.setAttribute("aria-checked", active ? "true" : "false");
       var sw = document.createElement("span");
       sw.className = "sw";
       sw.style.background = p.swatch;
@@ -4959,6 +6140,7 @@
         gb.type = "button";
         var isCur = state.enabled && state.preset !== "custom" && groupOfPreset(curEff) === grp.id;
         gb.className = "agp-wp-gtab" + (curGroup === grp.id ? " active" : "") + (isCur ? " has-cur" : "");
+        gb.setAttribute("data-wp-group", grp.id);
         gb.textContent = grp.label;
         gb.addEventListener("click", function (e) {
           e.stopPropagation();
@@ -4970,15 +6152,62 @@
     }
     pane.appendChild(gtabs);
 
-    // 当前分组下的专属壁纸卡片（2 列网格，每组 3~5 项）
-    var grid = document.createElement("div");
-    grid.className = "agp-wp-grid";
+    // 当前分组下的专属壁纸卡片（标准高度 2×6 一屏完整展示；窗口偏矮 < 700px 时中式自动切换 2 页紧凑分页）
+    var groupItems = [];
     for (var i = 0; i < THEME_PRESETS.length; i++) {
-      if (THEME_PRESETS[i].group === curGroup) {
-        grid.appendChild(createPresetCard(THEME_PRESETS[i]));
+      if (THEME_PRESETS[i].group === curGroup) groupItems.push(THEME_PRESETS[i]);
+    }
+    var useCompactPager = curGroup === "chinese" && groupItems.length > 6 && ((window.innerHeight || 800) < 700);
+    var showItems = groupItems;
+    var pageIdx = 0;
+    if (useCompactPager) {
+      if (state.chinesePage < 0) {
+        var curIdxInCn = -1;
+        for (var ci0 = 0; ci0 < groupItems.length; ci0++) {
+          if (groupItems[ci0].id === curEff) { curIdxInCn = ci0; break; }
+        }
+        state.chinesePage = curIdxInCn >= 5 ? 1 : 0;
       }
+      pageIdx = state.chinesePage ? 1 : 0;
+      showItems = pageIdx === 0 ? groupItems.slice(0, 5) : groupItems.slice(5);
+    }
+    var grid = document.createElement("div");
+    grid.className = "agp-wp-theme-grid";
+    grid.setAttribute("role", "radiogroup");
+    for (var gi2 = 0; gi2 < showItems.length; gi2++) {
+      grid.appendChild(createPresetCard(showItems[gi2]));
     }
     pane.appendChild(grid);
+    if (useCompactPager) {
+      var pager = document.createElement("div");
+      pager.className = "agp-wp-pager";
+      var prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "agp-wp-pager-btn";
+      prevBtn.setAttribute("data-wp-pager", "prev");
+      prevBtn.textContent = "‹";
+      prevBtn.title = "上一页";
+      var pLbl = document.createElement("span");
+      pLbl.className = "agp-wp-pager-lbl";
+      pLbl.textContent = pageIdx === 0 ? "经典五景 1/2" : "宋韵雅景 2/2";
+      var nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "agp-wp-pager-btn";
+      nextBtn.setAttribute("data-wp-pager", "next");
+      nextBtn.textContent = "›";
+      nextBtn.title = "下一页";
+      function flipPage(e) {
+        e.stopPropagation();
+        state.chinesePage = pageIdx === 0 ? 1 : 0;
+        enhanceMenu(menu);
+      }
+      prevBtn.addEventListener("click", flipPage);
+      nextBtn.addEventListener("click", flipPage);
+      pager.appendChild(prevBtn);
+      pager.appendChild(pLbl);
+      pager.appendChild(nextBtn);
+      pane.appendChild(pager);
+    }
 
     // 3) 上传 / 清除本地图片
     var acts = document.createElement("div");
@@ -5183,6 +6412,14 @@
 
   function enhanceMenu(menu) {
     if (!menu) return;
+    // 重建面板前记录当前焦点，重建后恢复，避免键盘/点击操作中断
+    var focusKey = null;
+    var activeEl = document.activeElement;
+    if (activeEl && menu.contains(activeEl)) {
+      if (activeEl.getAttribute("data-wp-preset")) focusKey = ["data-wp-preset", activeEl.getAttribute("data-wp-preset")];
+      else if (activeEl.getAttribute("data-wp-group")) focusKey = ["data-wp-group", activeEl.getAttribute("data-wp-group")];
+      else if (activeEl.getAttribute("data-wp-pager")) focusKey = ["data-wp-pager", activeEl.getAttribute("data-wp-pager")];
+    }
     menu.classList.add("agp-wp-enhanced");
     // 清理之前注入的标签与壁纸面板（避免重复）
     var oldTabs = menu.querySelector(".agp-wp-tabs");
@@ -5241,6 +6478,12 @@
     else menu.appendChild(tabs);
     menu.appendChild(pane);
     syncVisibility();
+    if (focusKey) {
+      var restoreEl = pane.querySelector("[" + focusKey[0] + "='" + focusKey[1] + "']");
+      if (restoreEl && typeof restoreEl.focus === "function") {
+        try { restoreEl.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+      }
+    }
   }
 
   function refreshOpenMenu() {
@@ -5297,6 +6540,7 @@
     var target = e.target;
     if (!target || !target.closest) return;
     if (target.closest("#agp-skin-toggle")) {
+      state.chinesePage = -1;
       window.setTimeout(function () {
         watchSkinMenu();
         var menu = document.querySelector(".agp-skin-menu.open");
@@ -5443,6 +6687,7 @@
       if (resizeTimer) { window.clearTimeout(resizeTimer); resizeTimer = 0; }
       if (saveTimer) { window.clearTimeout(saveTimer); saveTimer = 0; }
       if (statusTimer) { window.clearTimeout(statusTimer); statusTimer = 0; }
+      if (artPrecacheTimer) { window.clearTimeout(artPrecacheTimer); artPrecacheTimer = 0; }
       if (themeCheckRaf) { window.cancelAnimationFrame(themeCheckRaf); themeCheckRaf = 0; }
       fxState = null;
       fxCtx2d = null;
@@ -5473,6 +6718,9 @@
       if (fileInputEl && fileInputEl.parentNode) fileInputEl.parentNode.removeChild(fileInputEl);
       purgeStaleDom(null, null, null);
       rootEl = canvasEl = artImgEl = glCanvasEl = veilEl = fxCanvasEl = imgEl = styleEl = fileInputEl = null;
+      svgNightEl = svgNightMatEl = null;
+      svgNightKey = "";
+      state.chinesePage = -1;
       if (window.__AGP_WALLPAPER__ === wallpaperApi) window.__AGP_WALLPAPER__ = null;
     }
   };

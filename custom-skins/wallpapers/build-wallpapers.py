@@ -15,15 +15,24 @@ from PIL import Image, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 RAW_DIR = os.path.join(BASE_DIR, "raw")
-PRESETS = ["ink-wash", "ink-koi", "bamboo-wind", "peach-blossom", "rain-ripple", "star-symphony"]
+# 经典双版高清 + 免重启内嵌预览（6 套）
+LEGACY_DUAL_PRESETS = ["ink-wash", "ink-koi", "bamboo-wind", "peach-blossom", "rain-ripple", "star-symphony"]
+# 宋韵雅景：仅导出 1600x900 日景高清 WebP 外置（深色走真·宣纸柔夜着色器，0 内嵌占用）
+DAY_ONLY_EXTERNAL_PRESETS = ["plum-snow", "celadon-tea", "orchid-pavilion", "autumn-egret", "pine-moon", "suzhou-garden"]
+# 全部 11 套中式 RGB 语义遮罩内嵌，保证 0 数据桥 / 免重启态也能立刻运行满血 WebGL2 活山水
+INLINE_MASK_PRESETS = [
+    "ink-wash", "ink-koi", "bamboo-wind", "peach-blossom", "rain-ripple",
+    "plum-snow", "celadon-tea", "orchid-pavilion", "autumn-egret", "pine-moon", "suzhou-garden",
+]
+PRESETS = LEGACY_DUAL_PRESETS + DAY_ONLY_EXTERNAL_PRESETS
 THEMES = ["light", "dark"]
 
-# 目标高清尺寸（保持 16:9 清晰度，桌面 1080P/2K 均锐利）
+# 目标高清尺寸（保持 16:9 高锐度，外置磁盘 WebP 质量拉升至 93，不占注入体积）
 HD_MAX_W = 1600
-HD_QUALITY = 86
+HD_QUALITY = 93
 
-# 预留宿主和皮肤引擎体积，保留原有五套预览和交响昼夜两张图。
-INLINE_MAX_JS_BYTES = 514 * 1024
+# 将内嵌预览包严格收敛至 <= 452 KiB，确保合并后的 input-skins.js 始终 <= 1,015 KiB（安全低于 1,024 KiB 上限）
+INLINE_MAX_JS_BYTES = 452 * 1024
 
 
 def find_raw_file(preset: str, theme: str):
@@ -60,7 +69,8 @@ def main():
     hd_report = []
     available = {}
     for preset in PRESETS:
-        for theme in THEMES:
+        themes_for_hd = ["light"] if preset in DAY_ONLY_EXTERNAL_PRESETS else THEMES
+        for theme in themes_for_hd:
             src = find_raw_file(preset, theme)
             if not src:
                 print(f"[WARN] 缺少原图: {preset}-{theme}", file=sys.stderr)
@@ -77,20 +87,20 @@ def main():
     total_hd = 0
     for name, w, h, sz in hd_report:
         total_hd += sz
-        print(f"  {name:26s} {w}x{h}  {sz / 1024:6.1f} KB")
+        print(f"  {name:28s} {w}x{h}  {sz / 1024:6.1f} KB")
     print(f"  合计 {len(hd_report)} 张: {total_hd / 1024:.1f} KB")
 
-    # 1.5 读取 5 张 RGB 语义遮罩（由 build-masks.py 生成，合计约 ~43 KB，全部内嵌免重启即刻享 WebGL2 活山水）
+    # 1.5 仅将旧 5 套中式 RGB 语义遮罩内嵌，宋韵五景遮罩外置按需加载
     mask_map = {}
     mask_total = 0
-    for preset in PRESETS:
+    for preset in INLINE_MASK_PRESETS:
         mp = os.path.join(BASE_DIR, f"{preset}-mask.webp")
         if os.path.isfile(mp):
             with open(mp, "rb") as mf:
                 mb = mf.read()
             mask_total += len(mb)
             mask_map[preset] = "data:image/webp;base64," + base64.b64encode(mb).decode("ascii")
-    print(f"=== 1.5 已载入 {len(mask_map)} 张 RGB 语义遮罩 ({mask_total / 1024:.1f} KB) ===")
+    print(f"=== 1.5 已内嵌 {len(mask_map)} 张经典 RGB 语义遮罩 ({mask_total / 1024:.1f} KB) ===")
 
     # 1.6 读取 3 套高清透明工笔精灵图集（锦鲤 / 花叶彩蝶 / 飞禽振翅序列）
     sprite_map = {}
@@ -104,13 +114,16 @@ def main():
             sprite_map[sname] = "data:image/webp;base64," + base64.b64encode(sb).decode("ascii")
     print(f"=== 1.6 已载入 {len(sprite_map)} 套透明工笔精灵图集 ({sprite_total / 1024:.1f} KB) ===")
 
-    # 2. 构建免重启内嵌轻量包：优先内置全部 5 套浅色原画 + 5 张 RGB 语义遮罩 + 3 套透明工笔精灵
+    # 2. 构建全套免重启内嵌轻量包：全部 11 套中式日景 + 交响昼夜预览 + 11 张中式 Mask + 3 套精灵（≤ 452 KiB）
+    #    即便冷启动数据桥未就绪（数据桥 0 个）或未重启客户端，全部 11 套中式壁纸均 1 秒秒显高清晰度画卷 + WebGL2 活山水
     candidates = [
-        (False, 1024, 58),
-        (False, 960,  54),
-        (False, 900,  50),
-        (False, 840,  46),
-        (False, 768,  44),
+        (False, 768, 44),
+        (False, 736, 42),
+        (False, 704, 40),
+        (False, 672, 40),
+        (False, 640, 40),
+        (False, 608, 38),
+        (False, 576, 36),
     ]
 
     chosen_js = None
@@ -118,14 +131,14 @@ def main():
     for include_dark, target_w, q in candidates:
         art_map = {}
         for preset in PRESETS:
-            themes_to_pack = THEMES if include_dark or preset == "star-symphony" else ["light"]
+            themes_to_pack = THEMES if (include_dark and preset not in DAY_ONLY_EXTERNAL_PRESETS) or preset == "star-symphony" else ["light"]
             for theme in themes_to_pack:
                 key = f"{preset}:{theme}"
                 src = available.get(key)
                 if not src:
                     continue
-                im = prepare_image(src, min(target_w, 608) if preset == "star-symphony" else target_w, preset, theme)
-                raw_webp = encode_webp_bytes(im, min(q, 40) if preset == "star-symphony" else q, method=6)
+                im = prepare_image(src, min(target_w, 576) if preset == "star-symphony" else target_w, preset, theme)
+                raw_webp = encode_webp_bytes(im, min(q, 38) if preset == "star-symphony" else q, method=6)
                 b64 = base64.b64encode(raw_webp).decode("ascii")
                 art_map[key] = f"data:image/webp;base64,{b64}"
         js = (

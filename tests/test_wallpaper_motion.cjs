@@ -24,7 +24,8 @@ assert.equal(readingAlpha(100,400,1362,834),0.38);
 
 for (const [w,h] of [[1362,834],[1280,800],[1920,1080],[1024,768]]) {
   for (const dark of [false,true]) {
-    for (const preset of ['rain-ripple','peach-blossom','ink-wash','ink-koi','bamboo-wind']) {
+    for (const preset of ['rain-ripple','peach-blossom','ink-wash','ink-koi','bamboo-wind',
+      'plum-snow','celadon-tea','orchid-pavilion','autumn-egret','pine-moon','suzhou-garden']) {
       const st = buildFxState(preset,w,h,dark);
       const pts = st.items.filter(a => a.kind === 'rain' || a.kind === 'petal');
       const quarters = [0,0,0,0];
@@ -80,7 +81,8 @@ for (const [w,h] of [[1362,834],[1024,768],[800,1000],[1920,1080],[2560,1080]]) 
 }
 
 const fallback = load('vector',null,-1,()=>null,()=>null,noop,noop,null,[1600,900],buf);
-for (const preset of ['rain-ripple','peach-blossom','ink-wash','ink-koi','bamboo-wind']) {
+for (const preset of ['rain-ripple','peach-blossom','ink-wash','ink-koi','bamboo-wind',
+  'plum-snow','celadon-tea','orchid-pavilion','autumn-egret','pine-moon','suzhou-garden']) {
   const st = fallback.buildFxState(preset,1280,800,false);
   for (let i=1;i<=300;i++) fallback.renderFxFrame(g,st,1/30,i/30);
 }

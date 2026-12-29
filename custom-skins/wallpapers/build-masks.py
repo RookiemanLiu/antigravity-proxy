@@ -18,7 +18,7 @@ MASK_W, MASK_H = 512, 288
 
 
 def find_raw(preset: str, theme: str = "light") -> str:
-    stems = [f"{preset}-clean-{theme}", f"{preset}-{theme}"] if preset == "ink-koi" else [f"{preset}-{theme}"]
+    stems = [f"{preset}-clean-{theme}", f"{preset}-{theme}"]
     for stem in stems:
         for ext in (".png", ".jpg", ".jpeg", ".webp"):
             p = os.path.join(RAW_DIR, f"{stem}{ext}")
@@ -297,12 +297,252 @@ def build_ink_koi(r, g, b, lum, sat, dr, dg, db, fg_dist, xx, yy):
     return water, wind, flow
 
 
+def build_plum_snow(r, g, b, lum, sat, dr, dg, db, fg_dist, xx, yy):
+    # --- R: 下方未封冻浅溪（严格避开左侧雪坡、底部中右雪坡与右下湖石） ---
+    brook_left = soft_box(xx, yy, 0.00, 0.23, 0.90, 1.00, 0.018, 0.015)
+    brook_mid = poly_mask([
+        (0.18, 0.995), (0.20, 0.875), (0.31, 0.812), (0.55, 0.805),
+        (0.63, 0.812), (0.62, 0.862), (0.48, 0.885), (0.36, 0.935), (0.33, 0.995)
+    ], blur_r=2.5)
+    snow_bank_l = poly_mask([(0.0, 0.77), (0.22, 0.78), (0.20, 0.91), (0.0, 0.92)], blur_r=3.0)
+    snow_bank_r = poly_mask([(0.36, 0.91), (0.68, 0.86), (0.72, 1.0), (0.35, 1.0)], blur_r=3.0)
+    rocks_rb = np.maximum(
+        soft_box(xx, yy, 0.66, 0.92, 0.78, 1.00, 0.018, 0.018),
+        soft_box(xx, yy, 0.92, 1.00, 0.63, 0.86, 0.016, 0.018)
+    )
+    water = np.maximum(brook_left, brook_mid) * (1.0 - snow_bank_l * 0.95) * (1.0 - snow_bank_r * 0.95) * (1.0 - rocks_rb * 0.98)
+    water = blur_arr(np.clip(water, 0.0, 1.0), 1.6)
+
+    # --- G: 左侧淡竹叶 + 右侧红梅花簇与细枝梢（严格扣除木窗棂、墙柱与粗主干） ---
+    plum_px = smoothstep(0.075, 0.18, fg_dist) * smoothstep(0.035, 0.14, dr - dg) * smoothstep(0.025, 0.11, dr - db)
+    twig_px = smoothstep(0.08, 0.20, fg_dist) * smoothstep(0.22, 0.42, lum)
+    bam_px = smoothstep(0.04, 0.14, fg_dist) * smoothstep(0.20, 0.86, lum)
+
+    z_bam = soft_box(xx, yy, 0.00, 0.185, 0.31, 0.72, 0.016, 0.02) * np.clip((0.78 - yy) / 0.42, 0.0, 1.0)
+    z_plum_low = soft_box(xx, yy, 0.755, 0.835, 0.38, 0.64, 0.015, 0.018)
+    z_plum_top = soft_box(xx, yy, 0.785, 0.995, 0.00, 0.43, 0.018, 0.018)
+    win_frame = np.maximum(
+        soft_box(xx, yy, 0.925, 1.00, 0.00, 0.56, 0.008, 0.010),
+        soft_box(xx, yy, 0.865, 0.93, 0.00, 0.74, 0.010, 0.012) * 0.82
+    )
+    thick_trunk = poly_mask([
+        (0.82, 0.45), (0.94, 0.44), (0.96, 0.92), (0.80, 0.92)
+    ], blur_r=3.0)
+    w_plum = np.maximum(z_plum_low, z_plum_top) * np.maximum(plum_px * 1.25, twig_px * 0.65) * (1.0 - win_frame * 0.96) * (1.0 - thick_trunk * 0.92)
+    w_bam = z_bam * bam_px * 0.82
+    wind = blur_arr(np.clip(np.maximum(w_plum, w_bam) * 1.35, 0.0, 1.0), 1.4)
+
+    # --- B: 晴窗梅雪无强流水 ---
+    flow = np.zeros_like(water)
+    return water, wind, flow
+
+
+def build_celadon_tea(r, g, b, lum, sat, dr, dg, db, fg_dist, xx, yy):
+    # --- R: 仅茶盏内部茶汤椭圆（中心 0.803, 0.690；安全内缩半轴 0.048, 0.019，绝不碰瓷杯口沿） ---
+    water = soft_ellipse(xx, yy, 0.803, 0.690, 0.048, 0.019, feather=0.24)
+    water = blur_arr(np.clip(water, 0.0, 1.0), 1.2)
+
+    # --- G: 右上墙面纯竹影安全区（u: 0.730..0.883, v: 0.000..0.375，严格避开窗棂 u >= 0.884） ---
+    shadow_px = smoothstep(0.03, 0.12, fg_dist) * smoothstep(0.28, 0.85, lum)
+    bam_zone = soft_box(xx, yy, 0.730, 0.878, 0.000, 0.370, 0.012, 0.018)
+    win_protect = soft_box(xx, yy, 0.882, 1.000, 0.000, 0.445, 0.006, 0.010)
+    wind = blur_arr(np.clip(bam_zone * shadow_px * (1.0 - win_protect * 0.99) * 1.45, 0.0, 1.0), 1.8)
+
+    # --- B: 茶盏上方狭长茶烟通道（uFlowKind=1 专用柔升烟气，底部 v>0.635 羽化避开杯口瓷沿） ---
+    steam_env = soft_ellipse(xx, yy, 0.805, 0.535, 0.046, 0.135, feather=0.35)
+    cup_protect = soft_ellipse(xx, yy, 0.803, 0.730, 0.078, 0.088, feather=0.12)
+    flow = blur_arr(np.clip(steam_env * (1.0 - cup_protect * 0.98) * smoothstep(0.665, 0.610, yy), 0.0, 1.0), 2.4)
+    return water, wind, flow
+
+
+def build_orchid_pavilion(r, g, b, lum, sat, dr, dg, db, fg_dist, xx, yy):
+    # --- G: 右下春兰叶片花簇 + 右上翠竹竹叶（严格扣除古亭、水桩与竹竿根部） ---
+    leaf_px = smoothstep(0.075, 0.19, fg_dist) * smoothstep(0.008, 0.065, dg - dr) * smoothstep(0.12, 0.30, lum)
+    yellow_px = smoothstep(0.055, 0.16, fg_dist) * smoothstep(0.02, 0.10, (dr + dg) * 0.5 - db) * smoothstep(0.45, 0.75, lum)
+    orchid_px = np.maximum(leaf_px, yellow_px * 1.1)
+
+    z_orchid = soft_box(xx, yy, 0.675, 0.995, 0.515, 0.880, 0.018, 0.020)
+    orchid_root = soft_ellipse(xx, yy, 0.87, 0.885, 0.065, 0.045, feather=0.28)
+    tip_gain = np.clip((0.91 - yy) / 0.38, 0.18, 1.0)
+    w_orchid = z_orchid * orchid_px * tip_gain * (1.0 - orchid_root * 0.92)
+
+    z_bamboo = soft_box(xx, yy, 0.760, 1.000, 0.000, 0.315, 0.016, 0.018)
+    w_bamboo = z_bamboo * leaf_px * np.clip((0.36 - yy) / 0.34, 0.2, 1.0)
+
+    pavilion = soft_box(xx, yy, 0.725, 0.950, 0.205, 0.475, 0.012, 0.014)
+    wind = blur_arr(np.clip(np.maximum(w_orchid, w_bamboo) * (1.0 - pavilion * 0.99) * 1.40, 0.0, 1.0), 1.4)
+
+    # --- R + B: 蜿蜒淡玉曲水（亭下水湾 -> 第一弯 -> 第二弯 -> 左下底边流出；严格扣减前景兰叶与左下青石） ---
+    creek_poly = poly_mask([
+        (0.73, 0.45), (0.85, 0.46), (0.84, 0.54), (0.74, 0.62),
+        (0.77, 0.71), (0.73, 0.82), (0.64, 0.995), (0.15, 0.995),
+        (0.24, 0.92), (0.43, 0.84), (0.56, 0.75), (0.58, 0.63),
+        (0.66, 0.54)
+    ], blur_r=3.0)
+    left_stones = poly_mask([
+        (0.12, 0.79), (0.42, 0.78), (0.43, 0.93), (0.28, 0.96), (0.12, 0.94)
+    ], blur_r=2.5)
+    water_px = smoothstep(0.52, 0.72, lum) * (1.0 - smoothstep(0.18, 0.34, sat))
+    water = creek_poly * water_px * (1.0 - pavilion * 0.98) * (1.0 - left_stones * 0.96) * (1.0 - np.clip(wind * 1.15, 0.0, 1.0))
+    water = blur_arr(np.clip(water * 1.30, 0.0, 1.0), 1.6)
+    flow = blur_arr(np.clip(water * 0.88 * smoothstep(0.47, 0.55, yy), 0.0, 1.0), 1.8)
+    return water, wind, flow
+
+
+def build_autumn_egret(r, g, b, lum, sat, dr, dg, db, fg_dist, xx, yy):
+    # --- 严格静态保护：小白鹭完整本体及水上双腿（喙头颈 + 躯干 + 腿，入水线 v=0.842） ---
+    egret_head = poly_mask([
+        (0.742, 0.492), (0.838, 0.492), (0.845, 0.652), (0.768, 0.652)
+    ], blur_r=1.8)
+    egret_body = poly_mask([
+        (0.780, 0.582), (0.924, 0.582), (0.924, 0.772), (0.782, 0.772)
+    ], blur_r=2.0)
+    egret_legs = soft_box(xx, yy, 0.824, 0.878, 0.735, 0.846, 0.008, 0.008)
+    egret_protect = np.clip(np.maximum.reduce([egret_head, egret_body, egret_legs]), 0.0, 1.0)
+
+    # --- G: 右上秋枫枝叶 + 左下秋芦苇 + 右侧白鹭后方芦苇（严避白鹭本体） ---
+    maple_px = smoothstep(0.08, 0.22, fg_dist) * smoothstep(0.025, 0.12, dr - dg) * smoothstep(0.035, 0.14, dr - db)
+    reed_px = smoothstep(0.06, 0.18, fg_dist) * smoothstep(0.86, 0.55, lum)
+
+    z_maple = soft_box(xx, yy, 0.748, 1.000, 0.000, 0.365, 0.016, 0.018)
+    maple_root = soft_box(xx, yy, 0.915, 1.000, 0.000, 0.120, 0.012, 0.014)
+    w_maple = z_maple * maple_px * (1.0 - maple_root * 0.75)
+
+    z_reed_l = soft_box(xx, yy, 0.000, 0.222, 0.665, 0.960, 0.015, 0.018) * np.clip((0.96 - yy) / 0.28, 0.12, 1.0)
+    z_reed_r = soft_box(xx, yy, 0.855, 1.000, 0.448, 0.752, 0.014, 0.016) * np.clip((0.77 - yy) / 0.30, 0.15, 1.0)
+    w_reeds = np.maximum(z_reed_l, z_reed_r) * reed_px
+
+    wind = blur_arr(np.clip(np.maximum(w_maple * 1.35, w_reeds * 1.15) * (1.0 - egret_protect * 0.99), 0.0, 1.0), 1.4)
+
+    # --- R: 主秋水 + 白鹭水中倒影（扣除浅滩土岸、白鹭本体双腿及芦苇根） ---
+    bank_l = soft_box(xx, yy, 0.728, 0.842, 0.708, 0.774, 0.012, 0.012)
+    bank_r = soft_box(xx, yy, 0.878, 1.000, 0.728, 0.822, 0.012, 0.012)
+    water = smoothstep(0.685, 0.740, yy) * (1.0 - egret_protect * 0.99) * (1.0 - bank_l * 0.95) * (1.0 - bank_r * 0.95) * (1.0 - np.clip(w_reeds * 1.1, 0.0, 1.0) * 0.90)
+    water = blur_arr(np.clip(water, 0.0, 1.0), 1.6)
+
+    flow = np.zeros_like(water)
+    return water, wind, flow
+
+
+def build_pine_moon(r, g, b, lum, sat, dr, dg, db, fg_dist, xx, yy):
+    # --- 严格静态保护：明月正圆 (0.694, 0.202) + 古松粗主干 + 右侧悬崖峭壁与水际礁石 ---
+    moon_protect = soft_ellipse(xx, yy, 0.694, 0.202, 0.025, 0.044, feather=0.22)
+    trunk_protect = poly_mask([
+        (0.770, 0.335), (0.835, 0.320), (0.902, 0.485), (0.855, 0.515), (0.765, 0.390)
+    ], blur_r=2.5)
+    cliff_protect = np.maximum.reduce([
+        soft_box(xx, yy, 0.880, 1.000, 0.125, 0.460, 0.012, 0.014),
+        soft_box(xx, yy, 0.798, 1.000, 0.370, 0.825, 0.014, 0.016),
+        soft_box(xx, yy, 0.735, 0.915, 0.715, 0.845, 0.014, 0.014),
+    ])
+
+    # --- G: 古松松针冠层（严格扣除月轮、主干与右侧悬崖） ---
+    pine_px = smoothstep(0.085, 0.21, fg_dist) * smoothstep(0.10, 0.26, lum) * smoothstep(0.84, 0.54, lum) * smoothstep(-0.015, 0.035, dg - dr)
+    canopy = np.maximum.reduce([
+        soft_box(xx, yy, 0.698, 0.870, 0.180, 0.318, 0.016, 0.016),
+        soft_box(xx, yy, 0.648, 0.778, 0.342, 0.478, 0.016, 0.016),
+        soft_box(xx, yy, 0.822, 0.942, 0.292, 0.418, 0.016, 0.016),
+        soft_box(xx, yy, 0.772, 0.832, 0.388, 0.462, 0.014, 0.014),
+    ])
+    wind = blur_arr(np.clip(canopy * pine_px * (1.0 - moon_protect * 0.99) * (1.0 - trunk_protect * 0.94) * (1.0 - cliff_protect * 0.90) * 1.45, 0.0, 1.0), 1.4)
+
+    # --- R: 平静底部清湖与水中月影（中心 0.695, 0.895；扣减浅岸与水际礁石） ---
+    shallow_bank = soft_box(xx, yy, 0.505, 0.765, 0.720, 0.782, 0.015, 0.012)
+    water = smoothstep(0.758, 0.805, yy) * (1.0 - shallow_bank * 0.94) * (1.0 - cliff_protect * 0.96)
+    water = blur_arr(np.clip(water, 0.0, 1.0), 1.8)
+
+    # --- B: 中段山腰横向烟岚雾带（uFlowKind=2 专用横向薄雾，绝不碰明月与松冠） ---
+    mist_band = soft_box(xx, yy, 0.04, 0.81, 0.54, 0.73, 0.04, 0.03) * smoothstep(0.66, 0.86, lum)
+    flow = blur_arr(np.clip(mist_band * (1.0 - cliff_protect * 0.95) * (1.0 - water * 0.90) * (1.0 - wind * 0.90) * 0.75, 0.0, 1.0), 3.0)
+    return water, wind, flow
+
+
+def build_suzhou_garden(r, g, b, lum, sat, dr, dg, db, fg_dist, xx, yy):
+    # --- 严格静态保护区（粉墙黛瓦、花窗框、太湖石、青石曲桥、临水水榭全建筑、曲廊月洞门、岸石） ---
+    wall_roof = poly_mask([(0.000, 0.140), (0.256, 0.246), (0.256, 0.382), (0.000, 0.288)], blur_r=2.0)
+    wall_body = soft_box(xx, yy, 0.000, 0.236, 0.280, 0.795, 0.006, 0.008)
+    taihu_rock = poly_mask([
+        (0.000, 0.688), (0.205, 0.690), (0.230, 0.780), (0.228, 0.985), (0.000, 1.000)
+    ], blur_r=2.0)
+    bridge = np.maximum.reduce([
+        soft_box(xx, yy, 0.148, 0.315, 0.768, 0.916, 0.008, 0.008),
+        soft_box(xx, yy, 0.228, 0.390, 0.727, 0.836, 0.008, 0.008),
+        soft_box(xx, yy, 0.318, 0.445, 0.710, 0.786, 0.008, 0.008),
+    ])
+    mid_bank = soft_box(xx, yy, 0.534, 0.680, 0.668, 0.773, 0.008, 0.008)
+    pav_roof = poly_mask([
+        (0.772, 0.182), (0.952, 0.320), (0.942, 0.448), (0.625, 0.448), (0.615, 0.334)
+    ], blur_r=2.0)
+    pav_body = np.maximum.reduce([
+        soft_box(xx, yy, 0.672, 0.880, 0.442, 0.776, 0.006, 0.008),
+        soft_box(xx, yy, 0.665, 0.888, 0.632, 0.710, 0.006, 0.008),
+        soft_box(xx, yy, 0.675, 0.706, 0.765, 0.790, 0.004, 0.005),
+        soft_box(xx, yy, 0.758, 0.791, 0.772, 0.812, 0.004, 0.005),
+        soft_box(xx, yy, 0.837, 0.871, 0.762, 0.793, 0.004, 0.005),
+    ])
+    corridor_roof = soft_box(xx, yy, 0.858, 1.000, 0.428, 0.526, 0.006, 0.008)
+    corridor_wall = soft_box(xx, yy, 0.858, 1.000, 0.518, 0.752, 0.006, 0.008)
+    right_bank = soft_box(xx, yy, 0.854, 1.000, 0.732, 0.836, 0.008, 0.008)
+    arch_protect = np.maximum.reduce([wall_roof, wall_body, taihu_rock, bridge, mid_bank, pav_roof, pav_body, corridor_roof, corridor_wall, right_bank])
+
+    # --- R: 澄池水面（桥前水域 + 中央开阔水域 + 右侧水榭与曲廊倒影区；严格扣除曲桥/太湖石/岸石/石墩，浮萍轻权重衰减） ---
+    pond_poly = poly_mask([
+        (0.215, 0.995), (0.220, 0.915), (0.280, 0.888), (0.310, 0.835),
+        (0.350, 0.822), (0.385, 0.810), (0.435, 0.785), (0.455, 0.754),
+        (0.540, 0.754), (0.675, 0.772), (0.865, 0.790), (0.925, 0.815),
+        (1.000, 0.835), (1.000, 1.000), (0.215, 1.000)
+    ], blur_r=2.5)
+    lily_zone = soft_box(xx, yy, 0.258, 0.390, 0.908, 0.985, 0.012, 0.012)
+    green_px = smoothstep(0.045, 0.14, fg_dist) * smoothstep(0.006, 0.055, dg - dr)
+    water = pond_poly * (1.0 - arch_protect * 0.98) * (1.0 - lily_zone * green_px * 0.55)
+    water = blur_arr(np.clip(water, 0.0, 1.0), 1.6)
+
+    # --- G: 左侧芭蕉叶 + 左上海棠枝叶 + 右上垂柳丝 + 花窗/月洞门内极轻竹影（各具根部锚定与色度保护） ---
+    leaf_px = smoothstep(0.055, 0.16, fg_dist) * smoothstep(0.006, 0.055, dg - dr) * smoothstep(0.14, 0.34, lum)
+    blossom_px = smoothstep(0.055, 0.17, fg_dist) * smoothstep(0.018, 0.095, dr - dg) * smoothstep(0.38, 0.72, lum)
+    twig_px = smoothstep(0.08, 0.20, fg_dist) * smoothstep(0.18, 0.45, lum)
+
+    # 1) 左侧芭蕉（茎基 u:0.015..0.042, v:0.75..0.86 锚定；交叠花窗左下处弱幅色度分离）
+    z_banana = soft_box(xx, yy, 0.000, 0.145, 0.480, 0.860, 0.012, 0.015)
+    banana_root = soft_ellipse(xx, yy, 0.028, 0.805, 0.028, 0.065, feather=0.30)
+    win_box = soft_box(xx, yy, 0.065, 0.190, 0.390, 0.623, 0.008, 0.008)
+    w_banana = z_banana * leaf_px * (1.0 - taihu_rock * 0.98) * (1.0 - banana_root * 0.92) * (1.0 - win_box * 0.65)
+
+    # 2) 左上海棠枝叶（靠粉墙 u:0.235..0.258 锚定，向右梢头渐强）
+    z_crab = soft_box(xx, yy, 0.236, 0.398, 0.358, 0.650, 0.012, 0.015)
+    crab_tip = np.clip((xx - 0.235) / 0.11, 0.12, 1.0)
+    w_crab = z_crab * np.maximum(blossom_px * 1.25, np.maximum(leaf_px, twig_px * 0.60)) * crab_tip * (1.0 - wall_body * 0.98)
+
+    # 3) 右上垂柳丝（顶边 v:0.000..0.045 锚定，严格扣除水榭右翘檐与曲廊黛瓦）
+    z_willow = soft_box(xx, yy, 0.820, 1.000, 0.000, 0.448, 0.015, 0.015)
+    willow_drop = smoothstep(0.025, 0.16, yy)
+    w_willow = z_willow * np.maximum(leaf_px * 1.2, twig_px * 0.55) * willow_drop * (1.0 - pav_roof * 0.98) * (1.0 - corridor_roof * 0.98)
+
+    # 4) 冰裂花窗与月洞门内极轻竹影（仅限镂空内绿叶像素）
+    win_inner = soft_ellipse(xx, yy, 0.126, 0.507, 0.042, 0.078, feather=0.18)
+    moon_inner = soft_ellipse(xx, yy, 0.915, 0.629, 0.024, 0.064, feather=0.18)
+    w_inner = np.maximum(win_inner, moon_inner) * leaf_px * 0.36
+
+    wind = blur_arr(np.clip(np.maximum.reduce([w_banana, w_crab, w_willow, w_inner]) * 1.35, 0.0, 1.0), 1.4)
+
+    # --- B: 远景低空轻岚薄雾带（u:0.395..0.615, v:0.565..0.745；uFlowKind=2，避开所有建筑实景与近景水面） ---
+    mist_env = soft_box(xx, yy, 0.395, 0.615, 0.565, 0.745, 0.045, 0.040) * smoothstep(0.72, 0.90, lum)
+    flow = blur_arr(np.clip(mist_env * (1.0 - arch_protect * 0.98) * (1.0 - water * 0.92) * (1.0 - wind * 0.90) * 0.68, 0.0, 1.0), 3.0)
+    return water, wind, flow
+
+
 BUILDERS = {
     "rain-ripple": build_rain_ripple,
     "ink-wash": build_ink_wash,
     "bamboo-wind": build_bamboo_wind,
     "peach-blossom": build_peach_blossom,
     "ink-koi": build_ink_koi,
+    "plum-snow": build_plum_snow,
+    "celadon-tea": build_celadon_tea,
+    "orchid-pavilion": build_orchid_pavilion,
+    "autumn-egret": build_autumn_egret,
+    "pine-moon": build_pine_moon,
+    "suzhou-garden": build_suzhou_garden,
 }
 
 
@@ -330,7 +570,7 @@ def main():
             f"  {preset:15s} -> {preset}-mask.webp ({sz / 1024:5.1f} KB) | "
             f"R(水)={water.mean():.3f} G(风)={wind.mean():.3f} B(流)={flow.mean():.3f}"
         )
-    print(f"合计 5 张精校 RGB 语义遮罩: {total / 1024:.1f} KB")
+    print(f"合计 {len(BUILDERS)} 张精校 RGB 语义遮罩: {total / 1024:.1f} KB")
 
 
 if __name__ == "__main__":
