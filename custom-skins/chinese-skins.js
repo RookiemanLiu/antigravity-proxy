@@ -1,13 +1,196 @@
 /**
- * 自定义输入框动画皮肤包（5 套）
+ * 自定义输入框动画皮肤包（6 套）
  *   1. ink-wash       · 水墨丹青（浓淡远山松亭 · 装裱角花 · 墨韵流岚 · 醒目朱砂印与挥毫）
  *   2. ink-koi        · 墨池锦鲤（碧波双环框 · 荷叶粉荷 · 3 尾高对比朱红/玄金锦鲤绕框悠游）
  *   3. bamboo-wind    · 竹影清风（左右 6 竿苍翠墨竹 · 茂密叶簇摇曳 · 翠叶纷飞拂风）
  *   4. peach-blossom  · 桃源落英（左右双枝盛放桃花 · 嫣红绯粉高对比花瓣 · 拂袖漫天飞花）
  *   5. star-symphony · 星穹交响（蓝晶弦乐与金色星轨）
+ *   6. wallpaper-match · 跟随壁纸（中式十六景）
  *
  * 约定：与 Antigravity-Proxy 原生 input-skins.js 保持同一宿主接口、单 Canvas 2D、双主题适配与减少动效静态帧。
  */
+
+// 联动是可独立选择的输入框皮肤，沿用宿主的开关、持久化和减少动效设置。
+(function () {
+  "use strict";
+  var styles = {
+    "ink-wash": ["#4b6471", "#afcbd2", "ridge"],
+    "ink-koi": ["#317a76", "#8bd2c2", "koi"],
+    "bamboo-wind": ["#457459", "#98c497", "bamboo"],
+    "peach-blossom": ["#bb6381", "#efa5bc", "petal"],
+    "rain-ripple": ["#487e99", "#83bbcf", "ripple"],
+    "plum-snow": ["#af445a", "#f0a2ad", "plum"],
+    "celadon-tea": ["#578d88", "#92c8be", "smoke"],
+    "orchid-pavilion": ["#628060", "#bad098", "orchid"],
+    "autumn-egret": ["#b05d39", "#eba673", "maple"],
+    "pine-moon": ["#396866", "#98cabe", "moon"],
+    "suzhou-garden": ["#568079", "#a6c6bf", "ripple"],
+    "wisteria-courtyard": ["#81619e", "#c2a3de", "wisteria"],
+    "ginkgo-bell": ["#a86c28", "#f2bf68", "ginkgo"],
+    "persimmon-eaves": ["#b75129", "#f2985c", "fruit"],
+    "cloud-terrace": ["#527b83", "#9db8dc", "ridge"],
+    "osmanthus-moon": ["#a87929", "#e5bf70", "osmanthus"]
+  };
+  AgpSkins.register({
+    id: "wallpaper-match",
+    name: "跟随壁纸",
+    group: "中式意境",
+    hint: "输入框配色与边饰随中式壁纸切换",
+    swatch: "linear-gradient(135deg,#37796e,#c69b4d,#9872aa)",
+    init: function (api) {
+      var g = api.g, size = api.size, dark = api.theme === "dark";
+      var intensity = api.intensity, flash = 0;
+      var sheets = {};
+      function sprite(key) {
+        if (!sheets[key]) {
+          var atlas = window.__AGP_WP_INLINE_SPRITES__;
+          if (!atlas || !atlas[key]) return null;
+          var img = new window.Image();
+          img.onload = function () { if (window.AgpSkins) window.AgpSkins.invalidate(); };
+          img.src = atlas[key];
+          sheets[key] = img;
+        }
+        return sheets[key].naturalWidth ? sheets[key] : null;
+      }
+      return {
+        resize: function (next) { size = next; },
+        onTheme: function (_, theme) { dark = theme === "dark"; },
+        onIntensity: function (v) { intensity = v; },
+        onInput: function () { flash = 0.32; },
+        onSubmit: function () { flash = 1; },
+        tick: function (dt, time) {
+          var wall = window.__AGP_WALLPAPER__;
+          var id = wall && wall.getMatchedScene ? wall.getMatchedScene() : "";
+          var style = styles[id];
+          if (!style) return;
+          var t = dt > 0 ? time : 0;
+          flash = dt ? Math.max(0, flash - dt * 1.4) : 0;
+          var x = size.ox, y = size.oy, w = size.cardW;
+          var ink = style[dark ? 1 : 0], motif = style[2];
+          g.save();
+          g.translate(x, y);
+          g.lineCap = "round";
+          g.lineWidth = 1.1;
+          g.strokeStyle = g.fillStyle = ink;
+          // 边线亮点只沿上边缘缓慢流动，不穿过输入文字。
+          var shimmer = 0.5 + 0.33 * Math.sin(t * 0.36);
+          var edge = g.createLinearGradient(0, 0, w, 0);
+          edge.addColorStop(0, ink + "82");
+          edge.addColorStop(shimmer - 0.16, ink + "46");
+          edge.addColorStop(shimmer, ink);
+          edge.addColorStop(shimmer + 0.16, ink + "46");
+          edge.addColorStop(1, ink + "82");
+          g.strokeStyle = edge;
+          g.globalAlpha = Math.min(1, 0.45 + intensity * 0.4 + flash * 0.34);
+          g.beginPath();
+          g.roundRect(0, 0, w, size.cardH, Math.min(24, size.cardH / 2));
+          g.stroke();
+          g.strokeStyle = ink;
+          var sw = Math.min(1, w / 360);
+          g.scale(sw, sw);
+          // 各景点缀集中在左侧上沿，避开右侧的装扮按钮。
+          var i, u;
+          if (motif === "ginkgo" || motif === "bamboo" || motif === "petal" || motif === "koi" || motif === "maple") {
+            var sheet = sprite(motif === "maple" ? "autumn" : motif === "bamboo" || motif === "petal" ? "nature" : motif);
+            if (sheet && motif === "koi") {
+              g.translate(62 + 30 * Math.sin(t * 0.45), -10 + 2 * Math.sin(t));
+              g.scale(Math.cos(t * 0.45) >= 0 ? 1 : -1, 1);
+              g.drawImage(sheet, 0, 0, 384, 128, -27, -9, 54, 18);
+            } else if (sheet) {
+              for (i = 0; i < 3; i++) {
+                var d = motif === "ginkgo" ? 96 : motif === "maple" ? 72 : 128;
+                var len = (motif === "petal" ? 16 : 24) - i * 3;
+                g.save();
+                g.translate(28 + i * 20, -10 - Math.sin(i + t * 0.8) * 4);
+                g.rotate(-0.75 + i * 0.63 + Math.sin(t + i) * 0.25);
+                g.drawImage(sheet, (motif === "bamboo" ? i % 2 : i) * d, motif === "bamboo" ? 128 : 0, d, d, -len / 2, -len / 2, len, len);
+                g.restore();
+              }
+            }
+          } else if (motif === "smoke" || motif === "ridge" || motif === "ripple" || motif === "moon") {
+            if (motif === "moon") {
+              g.beginPath(); g.arc(50, -17, 6, 0, Math.PI * 2); g.fill();
+              // 松梢从月下探入，针叶只在枝尖轻颤。
+              g.beginPath(); g.moveTo(83, -2); g.quadraticCurveTo(81, -14, 61, -19); g.stroke();
+              for (i = 0; i < 8; i++) {
+                u = -2.9 + i * 0.32 + Math.sin(t * 1.6 + i) * 0.08;
+                g.beginPath(); g.moveTo(65, -18); g.lineTo(65 + 10 * Math.cos(u), -18 + 9 * Math.sin(u)); g.stroke();
+              }
+            } else if (id === "cloud-terrace") {
+              var drift = Math.sin(t * 0.4) * 10;
+              g.beginPath(); g.moveTo(21 + drift, -6);
+              g.bezierCurveTo(29 + drift, -5, 32 + drift, -14, 46 + drift, -9);
+              g.quadraticCurveTo(58 + drift, -6, 74 + drift, -9); g.stroke();
+            } else if (id === "suzhou-garden") {
+              var bird = sprite("birds");
+              if (bird) {
+                var flap = (Math.floor(t * 4) % 4);
+                g.drawImage(bird, (flap === 3 ? 1 : flap) * 192, 0, 192, 128, 36 + 13 * Math.sin(t * 0.56), -29, 30, 20);
+              }
+            }
+            for (i = 0; i < 3; i++) {
+              u = Math.sin(t * 0.75 + i * 1.3);
+              g.globalAlpha = (0.64 - i * 0.15) * intensity;
+              g.beginPath();
+              if (motif === "smoke") {
+                g.moveTo(30 + i * 8, 0);
+                g.bezierCurveTo(12 + i * 8, -14, 52 + u * 6, -22, 34 + i * 6 + u * 9, -36 - i * 3);
+              } else if (motif === "ridge") {
+                g.moveTo(14 + i * 28, -2);
+                g.quadraticCurveTo(47 + i * 28 + u * 4, -32 + i * 6, 76 + i * 28, -2);
+              } else {
+                g.ellipse(50, -4, (i + 1) * 9 + u * 2, (i + 1) * 1.9, 0, 0, Math.PI * 2);
+              }
+              g.stroke();
+            }
+          } else {
+            // 枝梗承托花序或丹柿，桂花映圆窗，红梅衬细雪。
+            var vine = motif === "wisteria";
+            if (motif === "osmanthus") {
+              g.beginPath(); g.arc(54, -8, 17, Math.PI * 0.86, Math.PI * 2.14); g.stroke();
+              g.beginPath(); g.arc(54, -8, 14, Math.PI * 0.86, Math.PI * 2.14); g.stroke();
+            } else if (motif === "plum") {
+              g.save();
+              g.fillStyle = dark ? "#ddf2ff" : "#92b4cd";
+              for (i = 0; i < 5; i++) {
+                var snow = (i * 0.38 + t * 0.24) % 1;
+                g.globalAlpha = Math.sin(Math.PI * snow) * intensity;
+                g.beginPath(); g.arc(29 + i * 15 + Math.sin(t + i) * 3, -31 + snow * 28, 1.6, 0, 2 * Math.PI); g.fill();
+              }
+              g.restore();
+            }
+            g.beginPath(); g.moveTo(12, -1);
+            g.quadraticCurveTo(38, vine ? -42 : -22, 90, vine ? -32 : -12);
+            g.stroke();
+            for (i = 0; i < 4; i++) {
+              g.save();
+              g.translate(28 + i * 16, vine ? -18 - i * 4 : -9 - i * 1.3);
+              g.rotate(0.15 * Math.sin(t * 0.9 + i));
+              if (vine) {
+                for (var j = 0; j < 5; j++) {
+                  g.beginPath(); g.ellipse(j % 2 ? 2 : -2, j * 4, 3 - j * 0.32, 3.6, 0.2, 0, Math.PI * 2); g.fill();
+                }
+              } else if (motif === "fruit") {
+                g.beginPath(); g.ellipse(0, 4, 6, 5, 0, 0, Math.PI * 2); g.fill();
+                var autumn = sprite("autumn");
+                if (autumn && i % 2) g.drawImage(autumn, (i % 3) * 72, 72, 72, 72, -9, -14, 15, 15);
+              } else {
+                var petals = motif === "osmanthus" ? 4 : 5;
+                var radius = motif === "orchid" ? 5 : motif === "plum" ? 3 : 2;
+                for (var k = 0; k < petals; k++) {
+                  g.rotate(Math.PI * 2 / petals);
+                  g.beginPath(); g.ellipse(0, -radius, radius * 0.62, radius, 0, 0, Math.PI * 2); g.fill();
+                }
+              }
+              g.restore();
+            }
+          }
+          g.restore();
+        }
+      };
+    }
+  });
+})();
 
 /**
  * 自定义皮肤一 · 水墨丹青（强化版）

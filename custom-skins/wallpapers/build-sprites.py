@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-将 Codex 生成的原生 RGBA 透明精灵原图（锦鲤 / 花叶彩蝶 / 飞禽振翅序列）
+将 Codex 生成的原生 RGBA 透明精灵原图（锦鲤 / 花叶彩蝶 / 飞禽振翅序列 / 银杏叶 / 枫叶与柿叶）
 自动清除微弱 alpha 噪点、按连通投影紧缩居中排版，导出规范等格透明 WebP 精灵图集：
   - wallpapers/sprites-koi.webp     : 384x384 (1 列 x 3 行，每格 384x128，3 尾直身朝右锦鲤)
   - wallpapers/sprites-nature.webp  : 512x256 (4 列 x 2 行，每格 128x128，4 花瓣 + 2 竹叶 + 2 彩蝶)
   - wallpapers/sprites-birds.webp   : 576x256 (3 列 x 2 行，每格 192x128，3 帧春燕 + 3 帧白鹤)
-同时输出棋盘格质检预览图至 scratch/sprite_preview/。
+  - wallpapers/sprites-ginkgo.webp  : 288x96 (3 列 x 1 行，每格 96x96，3 种扇形银杏叶)
+  - wallpapers/sprites-autumn.webp  : 216x144 (3 列 x 2 行，每格 72x72，枫叶与柿叶各 3 种)
+设置 AGP_SPRITE_PREVIEW_DIR 时另存棋盘格质检图。
 """
 
 import os
@@ -14,7 +16,7 @@ from PIL import Image, ImageDraw
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SPRITE_RAW_DIR = os.path.join(BASE_DIR, "raw", "sprites")
-PREVIEW_DIR = r"C:\Users\Administrator\.gemini\antigravity\brain\eaf7b0bb-08c2-42b8-b0c6-39deeeb4c5f0\scratch\sprite_preview"
+PREVIEW_DIR = os.environ.get("AGP_SPRITE_PREVIEW_DIR")
 
 
 def clean_alpha(im: Image.Image, thresh: int = 10) -> Image.Image:
@@ -116,8 +118,9 @@ def pack_grid(raw_name: str, out_name: str, cols: int, rows: int, cell_w: int, c
     out_path = os.path.join(BASE_DIR, out_name)
     atlas.save(out_path, format="WEBP", quality=quality, method=6)
     sz = os.path.getsize(out_path)
-    os.makedirs(PREVIEW_DIR, exist_ok=True)
-    save_checker_preview(atlas, cols, rows, os.path.join(PREVIEW_DIR, out_name.replace(".webp", "-preview.jpg")))
+    if PREVIEW_DIR:
+        os.makedirs(PREVIEW_DIR, exist_ok=True)
+        save_checker_preview(atlas, cols, rows, os.path.join(PREVIEW_DIR, out_name.replace(".webp", "-preview.jpg")))
     print(f"  {out_name:22s} {cols}x{rows} ({cols * cell_w}x{rows * cell_h}) => {sz / 1024:5.1f} KB")
     return sz
 
@@ -127,7 +130,9 @@ def main():
     total += pack_grid("sprites-koi-raw.png",    "sprites-koi.webp",    cols=1, rows=3, cell_w=384, cell_h=128, pad=4, quality=84)
     total += pack_grid("sprites-nature-raw.png", "sprites-nature.webp", cols=4, rows=2, cell_w=128, cell_h=128, pad=6, quality=82)
     total += pack_grid("sprites-birds-raw.png",  "sprites-birds.webp",  cols=3, rows=2, cell_w=192, cell_h=128, pad=6, quality=82)
-    print(f"合计 3 套高清透明工笔精灵图集: {total / 1024:.1f} KB")
+    total += pack_grid("ginkgo.png", "sprites-ginkgo.webp", cols=3, rows=1, cell_w=96, cell_h=96, pad=3, quality=85)
+    total += pack_grid("autumn.png", "sprites-autumn.webp", cols=3, rows=2, cell_w=72, cell_h=72, pad=2, quality=80)
+    print(f"合计 5 套高清透明工笔精灵图集: {total / 1024:.1f} KB")
 
 
 if __name__ == "__main__":

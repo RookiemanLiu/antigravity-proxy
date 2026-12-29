@@ -20,28 +20,34 @@ const PRESETS = [
   "follow",
   "ink-wash", "ink-koi", "bamboo-wind", "peach-blossom", "rain-ripple",
   "plum-snow", "celadon-tea", "orchid-pavilion", "autumn-egret", "pine-moon", "suzhou-garden",
+  "wisteria-courtyard", "ginkgo-bell", "persimmon-eaves", "cloud-terrace", "osmanthus-moon",
   "star-symphony",
   "first-snow", "firefly", "aurora",
   "halloween", "matrix", "cyberpunk",
   "custom",
 ];
+const ART_THEMES = Object.freeze(["light", "dark", "light-4k", "dark-4k", "mask"]);
 const ART_PRESET_THEMES = {
-  "ink-wash": ["light", "dark", "mask"],
-  "ink-koi": ["light", "dark", "mask"],
-  "bamboo-wind": ["light", "dark", "mask"],
-  "peach-blossom": ["light", "dark", "mask"],
-  "rain-ripple": ["light", "dark", "mask"],
-  "plum-snow": ["light", "mask"],
-  "celadon-tea": ["light", "mask"],
-  "orchid-pavilion": ["light", "mask"],
-  "autumn-egret": ["light", "mask"],
-  "pine-moon": ["light", "mask"],
-  "suzhou-garden": ["light", "mask"],
+  "ink-wash": ART_THEMES,
+  "ink-koi": ART_THEMES,
+  "bamboo-wind": ART_THEMES,
+  "peach-blossom": ART_THEMES,
+  "rain-ripple": ART_THEMES,
+  "plum-snow": ART_THEMES,
+  "celadon-tea": ART_THEMES,
+  "orchid-pavilion": ART_THEMES,
+  "autumn-egret": ART_THEMES,
+  "pine-moon": ART_THEMES,
+  "suzhou-garden": ART_THEMES,
+  "wisteria-courtyard": ART_THEMES,
+  "ginkgo-bell": ART_THEMES,
+  "persimmon-eaves": ART_THEMES,
+  "cloud-terrace": ART_THEMES,
+  "osmanthus-moon": ART_THEMES,
   "star-symphony": ["light", "dark"],
 };
 const ART_PRESETS = Object.keys(ART_PRESET_THEMES);
-const ART_THEMES = ["light", "dark", "mask"];
-const SPRITE_SHEETS = ["koi", "nature", "birds"];
+const SPRITE_SHEETS = ["koi", "nature", "birds", "ginkgo", "autumn"];
 const MODES = ["blend", "clear"];
 const FITS = ["cover", "contain"];
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
@@ -55,6 +61,7 @@ const DEFAULT_CONFIG = Object.freeze({
   mode: "blend",
   fit: "cover",
   animated: true,
+  gentle: false,
 });
 
 /** 轻量串行写队列，防止并发 POST 交错写盘或触发 Windows 文件锁竞争 */
@@ -112,6 +119,7 @@ function sanitizeConfig(raw, base = DEFAULT_CONFIG) {
     blur: Math.round(clamp(src.blur, 0, 20, b.blur ?? DEFAULT_CONFIG.blur) * 10) / 10,
     mode: MODES.includes(src.mode) ? src.mode : (MODES.includes(b.mode) ? b.mode : DEFAULT_CONFIG.mode),
     fit: FITS.includes(src.fit) ? src.fit : (FITS.includes(b.fit) ? b.fit : DEFAULT_CONFIG.fit),
+    gentle: typeof src.gentle === "boolean" ? src.gentle : Boolean(b.gentle),
     animated: typeof src.animated === "boolean" ? src.animated : (typeof b.animated === "boolean" ? b.animated : DEFAULT_CONFIG.animated),
   };
 }

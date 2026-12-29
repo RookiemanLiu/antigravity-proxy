@@ -1,5 +1,5 @@
 /**
- * 全皮肤配套背景壁纸引擎（内置全部 12 套皮肤专属画卷 + 皮肤自动联动 + 本地图片上传与跨重启持久化）
+ * 全皮肤配套背景壁纸引擎（含中式十六景 + 皮肤自动联动 + 本地图片上传与跨重启持久化）
  *
  * 挂载入口：无缝整合进输入框右上角双星芒菜单（.agp-skin-menu），新增「动效皮肤 | 背景壁纸」标签页。
  * 持久化：
@@ -31,13 +31,19 @@
     { id: "bamboo-wind", group: "chinese", name: "潇湘竹影", skinName: "竹影清风", swatch: "linear-gradient(150deg,#e0efe2 0%,#3e8854 60%,#215232 100%)" },
     { id: "peach-blossom", group: "chinese", name: "十里桃源", skinName: "桃源落英", swatch: "linear-gradient(150deg,#ffe8ef 0%,#ea7fa0 58%,#c4406c 100%)" },
     { id: "rain-ripple", group: "chinese", name: "烟雨江南", skinName: "微雨涟漪", swatch: "linear-gradient(150deg,#dcebe8 0%,#6f9ab0 55%,#4f796e 100%)" },
-    // 中式意境 · 宋韵五景（清新淡雅日景 + 真·宣纸柔夜）
+    // 中式意境 · 宋韵六景
     { id: "plum-snow", group: "chinese", name: "晴窗梅雪", swatch: "linear-gradient(150deg,#f4f6f2 0%,#a9c3cc 58%,#b63e50 100%)" },
     { id: "celadon-tea", group: "chinese", name: "青瓷茶烟", swatch: "linear-gradient(150deg,#f4eddd 0%,#a7cbc5 58%,#ac8b69 100%)" },
     { id: "orchid-pavilion", group: "chinese", name: "兰亭听风", swatch: "linear-gradient(150deg,#eef3e8 0%,#779b76 58%,#e5d69a 100%)" },
     { id: "autumn-egret", group: "chinese", name: "秋枫栖鹭", swatch: "linear-gradient(150deg,#f5ecdd 0%,#bdcfcc 54%,#c96f49 100%)" },
     { id: "pine-moon", group: "chinese", name: "松风明月", swatch: "linear-gradient(150deg,#edf3ef 0%,#b4d4cc 52%,#52867d 100%)" },
     { id: "suzhou-garden", group: "chinese", name: "姑苏曲园", swatch: "linear-gradient(150deg,#f5f2eb 0%,#b8d0ce 50%,#7ca183 80%,#dba5a6 100%)" },
+    // 中式意境 · 雅韵五景
+    { id: "wisteria-courtyard", group: "chinese", name: "紫藤清院", swatch: "linear-gradient(150deg,#f7f4ee 0%,#c7b6d6 52%,#7ca67a 82%,#a8ccc9 100%)" },
+    { id: "ginkgo-bell", group: "chinese", name: "银杏古刹", swatch: "linear-gradient(150deg,#f8f5ec 0%,#f0d16d 54%,#c98e48 84%,#5e6870 100%)" },
+    { id: "persimmon-eaves", group: "chinese", name: "霜柿小院", swatch: "linear-gradient(150deg,#f7f4ec 0%,#e66a36 56%,#b8462a 82%,#525c64 100%)" },
+    { id: "cloud-terrace", group: "chinese", name: "云壑晨岚", swatch: "linear-gradient(150deg,#f9f4e8 0%,#f0c686 42%,#6b9cb8 72%,#5ca08e 100%)" },
+    { id: "osmanthus-moon", group: "chinese", name: "桂影圆窗", swatch: "linear-gradient(150deg,#f8f4ea 0%,#e8b944 54%,#6c8c6c 84%,#7d5e46 100%)" },
     // 经典自然（3 套）
     { id: "first-snow", group: "nature", name: "雪霁松林", skinName: "初雪", swatch: "linear-gradient(150deg,#f5faff 0%,#8ebee8 58%,#4c77a6 100%)" },
     { id: "firefly", group: "nature", name: "夏夜萤林", skinName: "萤火", swatch: "linear-gradient(150deg,#e7fab8 0%,#52c49b 58%,#1e5c4a 100%)" },
@@ -64,15 +70,25 @@
     "autumn-egret": 1,
     "pine-moon": 1,
     "suzhou-garden": 1,
+    "wisteria-courtyard": 1,
+    "ginkgo-bell": 1,
+    "persimmon-eaves": 1,
+    "cloud-terrace": 1,
+    "osmanthus-moon": 1,
     "star-symphony": 1
   };
-  var DAY_ONLY_ART_SET = {
+  var PAPER_NIGHT_FALLBACK = {
     "plum-snow": 1,
     "celadon-tea": 1,
     "orchid-pavilion": 1,
     "autumn-egret": 1,
     "pine-moon": 1,
-    "suzhou-garden": 1
+    "suzhou-garden": 1,
+    "wisteria-courtyard": 1,
+    "ginkgo-bell": 1,
+    "persimmon-eaves": 1,
+    "cloud-terrace": 1,
+    "osmanthus-moon": 1
   };
 
   function prefersReducedMotion() {
@@ -89,6 +105,7 @@
     blur: 0,
     mode: "blend",   // blend（墨韵融合：浅色 multiply / 深色 screen） | clear（清透底层）
     fit: "cover",    // cover | contain
+    gentle: false,
     animated: !prefersReducedMotion(), // 默认开启动态意境；若系统开启减少动效则默认静态
     hasCustom: false,
     customName: "",
@@ -96,7 +113,7 @@
     statusText: "",
     activeTab: "skin", // skin | wallpaper
     activeGroup: "",   // 空串表示自动定位到当前生效壁纸所属分组
-    chinesePage: -1    // -1 表示按当前生效壁纸自动定位分页（0=经典五景, 1=宋韵五景）
+    chinesePage: -1    // -1 表示按当前生效壁纸自动定位分页（经典、宋韵、雅韵）
   };
 
   var cleanups = [];
@@ -110,7 +127,6 @@
   var styleEl = null;
   var fileInputEl = null;
   var resizeTimer = 0;
-  var saveTimer = 0;
   var statusTimer = 0;
   var themeCheckRaf = 0;
   var lastDrawKey = "";
@@ -122,11 +138,12 @@
   var artBlobUrls = {};       // key ("preset:theme") -> blob: URL（来自数据桥或 IndexedDB 永久高清缓存）
   var artFetching = {};       // key -> boolean（防重复并发请求）
   var artBridgeMiss = {};     // key -> timestamp（404 冷却避免频繁重试）
+  var artRetryKeys = {};      // 仅在数据桥连接中断或服务暂不可用时补取一次当前图
   var artIdbChecked = {};     // key -> boolean（本次会话已查过 IndexedDB，防重复读取）
   var artIdbDbPromise = null; // 延迟打开的 IndexedDB 连接（agp-wp-hd-cache-v1）
-  var artPrecacheTimer = 0;   // 数据桥连上后空闲预缓存定时器
-  var artPrecacheDone = false;
-  var ART_CACHE_VER = "q93:"; // 原画清晰度版本键（升级原画质量时自动淘汰旧缓存）
+  var previewPreset = "";
+  var previewTimer = 0;
+  var ART_CACHE_VER = "daylight-uhd-v2:"; // 与旧版及预览期间暂存的低分辨率原画隔离。
   var artGen = 0;             // 数据桥就绪代数，用于丢弃过期 404 飞行中请求
   var artActiveKey = "";
   var artActiveSource = "";   // "bridge" | "inline" | "inline-dark-synth" | "vector" | "custom"
@@ -161,7 +178,7 @@
   var glHasRipples = false;   // 当前帧是否存在活跃折射涟漪（无涟漪时跳过着色器循环与 uniform4fv）
   var glRippleBuf = new Float32Array(16); // 4 组动态雨滴实景折射波环 [u, v, age, maxR]（零 GC 复用）
   // 高清工笔透明精灵图集缓存 + 荷塘前景荷叶遮挡层（锦鲤游入叶底真遮挡）
-  var spriteImgs = {};        // "koi" | "nature" | "birds" -> HTMLImageElement
+  var spriteImgs = {};        // "koi" | "nature" | "birds" | "ginkgo" -> HTMLImageElement
   var spriteReady = {};       // name -> boolean
   var spriteLoading = {};     // name -> boolean
   var koiLeafOverlay = null;  // 离屏 512x288 前景荷叶遮挡画布（纯 Alpha 剪影）
@@ -172,6 +189,7 @@
   var fxCtx2d = null;         // 缓存前景 Canvas 2D 上下文，避免每帧重复 getContext
   var layoutObs = null;       // ResizeObserver 监听侧栏/主体尺寸，替代高频定时全树重排扫描
   var observedSidebarEl = null;
+  var observedInputEl = null;
   var clickLayoutTimer = 0;
   var lastReadBoxKey = "";
   var fxRaf = 0;
@@ -184,6 +202,7 @@
   var userTouched = false;
   var destroyed = false;
   var bridgeHydrated = false;
+  var bridgeAssets = null;
   var lastHydrateTry = 0;
   var menuObs = null;
   var observedMenu = null;
@@ -240,11 +259,22 @@
       var nextReadKey = readingBox
         ? (Math.round(readingBox.left) + ":" + Math.round(readingBox.right) + ":" + Math.round(readingBox.top) + ":" + Math.round(readingBox.bottom))
         : "";
+      // 直接用宿主输入卡片的实际边界，输入换行或切栏后同步更新保护区域。
+      if (rootEl && (nextReadKey !== lastReadBoxKey || applyMarks)) {
+        rootEl.toggleAttribute("data-reader", Boolean(readingBox));
+        if (readingBox) {
+          rootEl.style.setProperty("--wp-left", readingBox.left + "px");
+          rootEl.style.setProperty("--wp-width", readingBox.width + "px");
+          rootEl.style.setProperty("--wp-input", readingBox.top + "px");
+          rootEl.style.setProperty("--wp-bottom", readingBox.bottom + "px");
+        }
+      }
       if (nextReadKey !== lastReadBoxKey) {
         lastReadBoxKey = nextReadKey;
         glStateDirty = true;
       }
       if (vw < 640) {
+        if (applyMarks) bindSidebarResizeObserver(null, inputBox);
         if (applyMarks) clearLayoutMarks();
         return 0;
       }
@@ -351,7 +381,7 @@
           }
           markedShellEls = nextShells;
         }
-        bindSidebarResizeObserver(markedSidebarEl);
+        bindSidebarResizeObserver(markedSidebarEl, inputBox);
       }
 
       return sideW >= 100 ? sideW : 0;
@@ -361,21 +391,23 @@
   }
 
   /** 使用 ResizeObserver 监听侧栏尺寸变动，替代高频 setInterval 全树强制重排扫描 */
-  function bindSidebarResizeObserver(el) {
+  function bindSidebarResizeObserver(el, input) {
     if (typeof window.ResizeObserver !== "function") return;
-    if (el === observedSidebarEl) return;
+    if (el === observedSidebarEl && input === observedInputEl) return;
     if (layoutObs) {
       try { layoutObs.disconnect(); } catch (e) { /* ignore */ }
     }
     observedSidebarEl = el || null;
-    if (!el) return;
+    observedInputEl = input || null;
+    if (!el && !input) return;
     try {
       if (!layoutObs) {
         layoutObs = new window.ResizeObserver(function () {
           if (!destroyed && state.enabled) scheduleThemeCheck();
         });
       }
-      layoutObs.observe(el);
+      if (el) layoutObs.observe(el);
+      if (input) layoutObs.observe(input);
     } catch (e) { observedSidebarEl = null; }
   }
 
@@ -451,6 +483,7 @@
   }
 
   function effectivePreset() {
+    if (previewPreset) return previewPreset;
     if (state.preset === "follow") {
       var sid = currentSkinId();
       if (PRESET_MAP[sid]) return sid;
@@ -482,6 +515,8 @@
               blur: clamp(f[3], 0, 20, 0),
               mode: f[4] === "clear" ? "clear" : "blend",
               fit: f[5] === "contain" ? "contain" : "cover",
+              gentle: f[7] === "1",
+              changedAt: Number(f[8]) || 0,
               animated: f.length >= 7 ? f[6] !== "0" : !prefersReducedMotion()
             };
           }
@@ -491,7 +526,7 @@
     return null;
   }
 
-  function ckWrite() {
+  function ckWrite(changedAt) {
     try {
       var v = [
         state.enabled ? "1" : "0",
@@ -500,7 +535,9 @@
         state.blur.toFixed(1),
         state.mode,
         state.fit,
-        state.animated ? "1" : "0"
+        state.animated ? "1" : "0",
+        state.gentle ? "1" : "0",
+        changedAt || 0
       ].join("|");
       document.cookie = CK_WP + "=" + encodeURIComponent(v) + "; path=/; max-age=31536000; SameSite=Lax";
     } catch (e) { /* ignore */ }
@@ -516,27 +553,25 @@
     return Promise.resolve(null);
   }
 
-  function scheduleRemoteSave() {
-    ckWrite();
-    if (saveTimer) window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(function () {
-      saveTimer = 0;
-      if (destroyed) return;
-      bridgeCall("/v1/wallpaper", {
-        method: "POST",
-        body: {
-          config: {
-            enabled: state.enabled,
-            preset: state.preset,
-            opacity: state.opacity,
-            blur: state.blur,
-            mode: state.mode,
-            fit: state.fit,
-            animated: state.animated
-          }
+  // 只在点选或滑块提交时保存。立即发出小配置请求，避免刷新打断延迟保存。
+  function saveConfig() {
+    ckWrite(Date.now());
+    bridgeCall("/v1/wallpaper", {
+      method: "POST",
+      keepalive: true,
+      body: {
+        config: {
+          enabled: state.enabled,
+          preset: state.preset,
+          opacity: state.opacity,
+          blur: state.blur,
+          mode: state.mode,
+          fit: state.fit,
+          gentle: state.gentle,
+          animated: state.animated
         }
-      }).catch(function () {});
-    }, 320);
+      }
+    }).catch(function () {});
   }
 
   function setCustomObjectUrl(url) {
@@ -560,7 +595,7 @@
     artBridgeMiss = {};
   }
 
-  /** 轻量 IndexedDB 永久高清原画缓存：数据桥任意连通一次即永久离线留存 Q93 原画，重启遇「数据桥 0 个」照样秒开满血高清 */
+  /** 按场景、主题和分辨率缓存已加载的图片，数据桥离线时仍可复用。 */
   function openArtCacheDb() {
     if (artIdbDbPromise) return artIdbDbPromise;
     if (typeof indexedDB === "undefined" || !indexedDB || typeof indexedDB.open !== "function") {
@@ -613,94 +648,71 @@
     }).catch(function () {});
   }
 
-  function requestIdbArt(preset, dark) {
-    if (!ART_PRESET_SET[preset]) return;
-    var reqTheme = DAY_ONLY_ART_SET[preset] ? "light" : (dark ? "dark" : "light");
-    var key = preset + ":" + reqTheme;
-    if (artBlobUrls[key] || artIdbChecked[key]) return;
-    artIdbChecked[key] = true;
-    var myGen = artGen;
-    idbGetArtBlob(key).then(function (blob) {
-      if (destroyed || myGen !== artGen || !blob || artBlobUrls[key]) return;
-      artBlobUrls[key] = URL.createObjectURL(blob);
-      if (state.enabled && effectivePreset() === preset && (DAY_ONLY_ART_SET[preset] || isDark() === dark)) {
-        renderWallpaper(false);
-      }
-    }).catch(function () {});
+  function wantsUhdArt(preset) {
+    var dpr = window.devicePixelRatio || 1;
+    return preset !== "star-symphony" && !(state.gentle && state.animated) &&
+      (window.innerWidth * dpr > 2560 || window.innerHeight * dpr > 1440);
   }
 
-  /** 数据桥连通后，在空闲时段串行将未缓存的中式日景高清原画写入 IndexedDB，确保后续离线/冷启动零发糊 */
-  function scheduleArtPrecache() {
-    if (destroyed || artPrecacheDone || artPrecacheTimer) return;
-    artPrecacheTimer = window.setTimeout(function () {
-      artPrecacheTimer = 0;
-      if (destroyed || artPrecacheDone || !(window.__agpSummary && typeof window.__agpSummary.wallpaperFetch === "function")) return;
-      artPrecacheDone = true;
-      var queue = [
-        "suzhou-garden", "autumn-egret", "plum-snow", "celadon-tea", "orchid-pavilion", "pine-moon",
-        "rain-ripple", "ink-wash", "ink-koi", "bamboo-wind", "peach-blossom"
-      ];
-      var idx = 0;
-      function nextOne() {
-        if (destroyed || idx >= queue.length) return;
-        var pid = queue[idx++];
-        var key = pid + ":light";
-        idbGetArtBlob(key).then(function (hit) {
-          if (destroyed) return;
-          if (hit) {
-            window.setTimeout(nextOne, 40);
-            return;
-          }
-          bridgeCall("/v1/wallpaper/asset?id=" + pid + "&theme=light", { method: "GET", raw: true }).then(function (res) {
-            if (destroyed) return;
-            if (res && res.ok && res.blob && res.blob.size > 1024) {
-              idbPutArtBlob(key, res.blob);
-              if (!artBlobUrls[key] && effectivePreset() === pid) {
-                artBlobUrls[key] = URL.createObjectURL(res.blob);
-                if (state.enabled) renderWallpaper(false);
-              }
-            }
-            window.setTimeout(nextOne, 260);
-          }).catch(function () {
-            window.setTimeout(nextOne, 260);
-          });
-        }).catch(function () {
-          window.setTimeout(nextOne, 260);
-        });
-      }
-      nextOne();
-    }, 3500);
+  // 与已有的 2.5s 同步轮询共用时钟。切走场景、切换昼夜或进入省电模式后不追发旧请求。
+  function retryCurrentArt() {
+    if (!state.enabled || previewPreset || document.visibilityState === "hidden" ||
+        !window.__agpSummary || typeof window.__agpSummary.wallpaperFetch !== "function") return;
+    for (var key in artRetryKeys) {
+      delete artRetryKeys[key];
+      var preset = effectivePreset();
+      var dark = isDark();
+      var base = preset + (dark ? ":dark" : ":light");
+      var uhd = key === base + "-4k";
+      if (uhd ? !wantsUhdArt(preset) : key !== base || artBlobUrls[base + "-4k"]) continue;
+      delete artBridgeMiss[key];
+      requestBridgeArt(preset, dark, uhd, true);
+    }
   }
 
-  /** 请求桌面数据桥 1080P 原画资源（先查 IndexedDB 秒出缓存，未命中再拉桥并持久化） */
-  function requestBridgeArt(preset, dark) {
-    if (!ART_PRESET_SET[preset]) return;
-    var reqTheme = DAY_ONLY_ART_SET[preset] ? "light" : (dark ? "dark" : "light");
-    var key = preset + ":" + reqTheme;
-    if (artBlobUrls[key]) return;
-    requestIdbArt(preset, dark);
-    if (artFetching[key]) return;
-    var missAt = artBridgeMiss[key] || 0;
-    if (missAt && Date.now() - missAt < 15000) return;
+  // 只取正在查看的原画，先读缓存。旧桥尚未提供独立夜景时继续使用日景柔夜。
+  function requestBridgeArt(preset, dark, uhd, retry) {
+    var theme = (dark ? "dark" : "light") + (uhd ? "-4k" : "");
+    var key = preset + ":" + theme;
+    if (artBlobUrls[key] || artFetching[key] || Date.now() - (artBridgeMiss[key] || 0) < 15000) return;
     var myGen = artGen;
+    var temporary = false;
     artFetching[key] = true;
-    bridgeCall("/v1/wallpaper/asset?id=" + preset + "&theme=" + reqTheme, { method: "GET", raw: true }).then(function (res) {
-      if (destroyed || myGen !== artGen) return;
-      artFetching[key] = false;
-      if (res && res.ok && res.blob) {
-        idbPutArtBlob(key, res.blob);
-        if (!artBlobUrls[key]) artBlobUrls[key] = URL.createObjectURL(res.blob);
-        delete artBridgeMiss[key];
-        if (state.enabled && effectivePreset() === preset && (DAY_ONLY_ART_SET[preset] || isDark() === dark)) {
-          renderWallpaper(false);
+    var cached = artIdbChecked[key] ? Promise.resolve(null) : idbGetArtBlob(key);
+    artIdbChecked[key] = true;
+    cached.then(function (blob) {
+      if (destroyed || myGen !== artGen || blob) return blob;
+      if ((uhd || (dark && PAPER_NIGHT_FALLBACK[preset])) && bridgeAssets && bridgeAssets.indexOf(key) < 0) return null;
+      return bridgeCall("/v1/wallpaper/asset?id=" + preset + "&theme=" + theme, { method: "GET", raw: true }).then(function (res) {
+        if (!res || !res.ok || !res.blob) {
+          temporary = !!res && (res.status === 0 || res.status >= 500);
+          return null;
         }
-      } else {
-        artBridgeMiss[key] = Date.now();
-      }
-    }).catch(function () {
+        if (destroyed || myGen !== artGen) return null;
+        idbPutArtBlob(key, res.blob);
+        return res.blob;
+      });
+    }).catch(function () { temporary = true; return null; }).then(function (blob) {
       if (destroyed || myGen !== artGen) return;
-      artFetching[key] = false;
-      artBridgeMiss[key] = Date.now();
+      delete artFetching[key];
+      var current = state.enabled && effectivePreset() === preset;
+      if (!blob) {
+        artBridgeMiss[key] = Date.now();
+        if (temporary && !retry && current && isDark() === dark) artRetryKeys[key] = true;
+        if (current && uhd && isDark() === dark) {
+          // 优先降为同主题的 1440p，不能因 4K 文件缺失而丢掉独立夜景。
+          requestBridgeArt(preset, dark, false);
+        } else if (current && dark && isDark() && PAPER_NIGHT_FALLBACK[preset] &&
+                   bridgeAssets && bridgeAssets.indexOf(key) < 0) {
+          if (artBlobUrls[preset + ":light"]) renderWallpaper(false);
+          else requestBridgeArt(preset, false);
+        }
+        return;
+      }
+      artBlobUrls[key] = URL.createObjectURL(blob);
+      delete artBridgeMiss[key];
+      delete artRetryKeys[key];
+      if (current && (isDark() === dark || PAPER_NIGHT_FALLBACK[preset])) renderWallpaper(false);
     });
   }
 
@@ -771,7 +783,7 @@
    * 一次性合成「清池荷影」前景荷叶纯 Alpha 剪影遮罩：
    * 仅提取语义遮罩 G 通道（荷叶权重）生成透明遮罩，在锦鲤绘制完成后用
    * destination-out 柔和擦除鱼身落在荷叶下的部分，直接透出底层 WebGL2
-   * 原生 1600×900 实时随风摇曳的活荷叶——零重影、零模糊、深浅色零色差！
+   * 原画里随风摇曳的荷叶，昼夜都使用同一张遮罩。
    */
   function rebuildKoiLeafOverlay() {
     if (glPreset !== "ink-koi" || !glMaskReady || !glMaskImgObj) return;
@@ -837,6 +849,7 @@
     var drawW = stepL + 1.6;
     var turn16 = turnBias * 0.16;
     var turn32 = turnBias * 0.32;
+    var fin = Math.sin(phase * 1.6) * 0.12;
 
     // 仅计算一次 10 段骨骼弯曲姿态，阴影与本体两遍共用，sin/cos 算力直接减半
     for (var i = 0; i < segs; i++) {
@@ -860,6 +873,8 @@
         g.save();
         g.translate(KOI_PX[j], KOI_BEND[j]);
         g.rotate(KOI_ROT[j]);
+        // 只有胸鳍两侧舒张。相邻段减幅，衔接鱼身与鳍根。
+        if (j >= 1 && j <= 4) g.scale(1, 1 + fin * (j === 2 || j === 3 ? 1 : 0.4));
         // 相邻切片微叠 1.6px 彻底消除抗锯齿接缝
         g.drawImage(sheet, KOI_SX[j], sy, sw, srcH, dxHalf, dyHalf, drawW, wid);
         g.restore();
@@ -873,7 +888,7 @@
     drawPass(0, 0, opacity);
   }
 
-  /** 请求桌面数据桥 512x288 RGB 语义遮罩（若已内嵌则直接瞬时返回） */
+  /** 请求桌面数据桥 512x288 RGB 语义遮罩（优先内存/内嵌，其次 IndexedDB 离线秒出，最后数据桥拉取并写缓存） */
   function resolveChineseMask(preset) {
     if (!ART_PRESET_SET[preset]) return "";
     var mKey = preset + ":mask";
@@ -881,6 +896,15 @@
     var inlineMasks = window.__AGP_WP_INLINE_MASK__;
     if (inlineMasks && typeof inlineMasks[preset] === "string" && inlineMasks[preset]) {
       return inlineMasks[preset];
+    }
+    if (!artIdbChecked[mKey]) {
+      artIdbChecked[mKey] = true;
+      var idbGen = artGen;
+      idbGetArtBlob(mKey).then(function (blob) {
+        if (destroyed || idbGen !== artGen || !blob || artBlobUrls[mKey]) return;
+        artBlobUrls[mKey] = URL.createObjectURL(blob);
+        if (state.enabled && effectivePreset() === preset) renderWallpaper(false);
+      }).catch(function () {});
     }
     if (!artFetching[mKey]) {
       var missAt = artBridgeMiss[mKey] || 0;
@@ -891,7 +915,8 @@
           if (destroyed || myGen !== artGen) return;
           artFetching[mKey] = false;
           if (res && res.ok && res.blob) {
-            artBlobUrls[mKey] = URL.createObjectURL(res.blob);
+            idbPutArtBlob(mKey, res.blob);
+            if (!artBlobUrls[mKey]) artBlobUrls[mKey] = URL.createObjectURL(res.blob);
             delete artBridgeMiss[mKey];
             if (state.enabled && effectivePreset() === preset) renderWallpaper(false);
           } else {
@@ -916,29 +941,43 @@
     "bamboo-wind":     [0.00125, 0.00310, -0.78,  0.42, 0.250, 0.065],
     "peach-blossom":   [0.00140, 0.00240,  0.36,  0.85, 0.220, 0.065],
     "ink-koi":         [0.00155, 0.00220,  0.00,  0.00, 0.000, 0.070],
-    // 宋韵五景：清冽克制形变 + 茶烟/薄岚专用 B 通道流速
+    // 宋韵六景：清冽克制形变 + 茶烟/薄岚专用 B 通道流速
     "plum-snow":       [0.00085, 0.00125,  0.00,  0.00, 0.000, 0.030],
     "celadon-tea":     [0.00028, 0.00080, -0.15, -0.96, 0.095, 0.012],
     "orchid-pavilion": [0.00115, 0.00265, -0.82,  0.48, 0.200, 0.052],
     "autumn-egret":    [0.00135, 0.00210,  0.00,  0.00, 0.000, 0.048],
-    "pine-moon":       [0.00095, 0.00165, -0.92, -0.06, 0.065, 0.035],
-    "suzhou-garden":   [0.00125, 0.00205, -0.88, -0.04, 0.058, 0.046]
+    "pine-moon":          [0.00095, 0.00165, -0.92, -0.06, 0.065, 0.035],
+    "suzhou-garden":      [0.00125, 0.00205, -0.88, -0.04, 0.058, 0.046],
+    // 雅韵五景：明快工笔层次 + 紫藤池漪 / 风铃银杏 / 丹柿秋岚 / 青绿云海 / 铜炉细烟
+    "wisteria-courtyard": [0.00120, 0.00215,  0.00,  0.00, 0.000, 0.044],
+    "ginkgo-bell":        [0.00000, 0.00225,  0.00,  0.00, 0.000, 0.025],
+    "persimmon-eaves":    [0.00000, 0.00160, -0.82, -0.05, 0.045, 0.022],
+    "cloud-terrace":      [0.00000, 0.00150, -0.94, -0.06, 0.088, 0.036],
+    "osmanthus-moon":     [0.00000, 0.00180,  0.14, -0.96, 0.090, 0.020]
   };
 
   // 真·宣纸柔夜场景色温表：[warmth, chromaGain, warmGain, highlightGain]
   var NIGHT_PRESET_CFG = {
-    "plum-snow":       [0.00, 0.50, 0.18, 0.75],
-    "celadon-tea":     [1.00, 0.46, 0.22, 0.50],
-    "orchid-pavilion": [0.50, 0.44, 0.15, 0.55],
-    "autumn-egret":    [0.70, 0.48, 0.19, 0.95],
-    "pine-moon":       [0.20, 0.44, 0.15, 1.00],
-    "suzhou-garden":   [0.60, 0.48, 0.22, 0.80]
+    "plum-snow":          [0.00, 0.50, 0.18, 0.75],
+    "celadon-tea":        [1.00, 0.46, 0.22, 0.50],
+    "orchid-pavilion":    [0.50, 0.44, 0.15, 0.55],
+    "autumn-egret":       [0.70, 0.48, 0.19, 0.95],
+    "pine-moon":          [0.20, 0.44, 0.15, 1.00],
+    "suzhou-garden":      [0.60, 0.48, 0.22, 0.80],
+    "wisteria-courtyard": [0.25, 0.52, 0.16, 0.72],
+    "ginkgo-bell":        [0.85, 0.50, 0.24, 0.85],
+    "persimmon-eaves":    [0.75, 0.52, 0.26, 0.80],
+    "cloud-terrace":      [0.35, 0.48, 0.18, 0.90],
+    "osmanthus-moon":     [0.90, 0.48, 0.24, 0.70]
   };
 
   var GL_FLOW_KIND = {
-    "celadon-tea":   1.0, // 茶烟柔和蜿蜒上升，关闭瀑布水沫亮泽
-    "pine-moon":     2.0, // 山腰薄岚低速横向漂移，关闭水沫亮泽
-    "suzhou-garden": 2.0  // 园林远水薄岚低速横向漂移，关闭水沫亮泽
+    "celadon-tea":     1.0, // 茶烟柔和蜿蜒上升，关闭瀑布水沫亮泽
+    "osmanthus-moon":  1.0, // 小铜香炉清烟柔和上升，关闭水沫亮泽
+    "pine-moon":       2.0, // 山腰薄岚低速横向漂移，关闭水沫亮泽
+    "suzhou-garden":   2.0, // 园林远水薄岚低速横向漂移，关闭水沫亮泽
+    "persimmon-eaves": 2.0, // 马头墙外极淡秋雾慢漂
+    "cloud-terrace":   2.0  // 山谷云海与云瀑慢速翻涌横流
   };
 
   var GL_VERT_SRC = [
@@ -975,6 +1014,7 @@
     "uniform vec4 uRipples[4];",
     "uniform float uBamboo;",
     "uniform float uLandscape;",
+    "uniform float uSceneDetail;",
     "varying vec2 vScreenUv;",
     "",
     "vec3 applySoftNight(vec3 c){",
@@ -1071,6 +1111,15 @@
     "  }",
     "",
     "  vec2 baseUv = uv + windOff + waterOff + boatOff;",
+    "  if (uBoatMode > 0.5 && uv.x > 0.813 && uv.x < 0.948 && uv.y > 0.65 && uv.y < 0.836) {",
+    "    // 以上方握桨点为轴，桨梢绕小椭圆入水，掌心跟随，船篷保持原位。",
+    "    vec2 oar = uv - vec2(0.834,0.684);",
+    "    float strip = (1.0 - smoothstep(0.012,0.026,abs(oar.y-1.39*oar.x))) * smoothstep(-0.020,-0.005,oar.x) * (1.0-smoothstep(0.089,0.104,oar.x));",
+    "    strip *= smoothstep(0.65,0.667,uv.y) * (1.0-smoothstep(0.814,0.835,uv.y));",
+    "    float stroke = uTime * 1.24;",
+    "    vec2 reach = vec2(0.0042*cos(stroke),0.0056*sin(stroke));",
+    "    baseUv -= strip * (reach * clamp(oar.x / 0.083,-0.13,1.0) + waterOff);",
+    "  }",
     "  if (uBamboo > 0.5 && uv.y > 0.63 && uv.y < 0.77) {",
     "    // 鹤颈以下固定，偶尔微微颔首。",
     "    float head = 1.0 - smoothstep(0.021, 0.056, length((uv - vec2(0.792, 0.690)) * vec2(1.2, 1.0)));",
@@ -1081,12 +1130,94 @@
     "    float skiff = 1.0 - smoothstep(0.078, 0.105, length((uv - vec2(0.821, 0.818)) * vec2(1.0, 1.55)));",
     "    baseUv.y -= skiff * sin(uTime * 0.94) * 0.0014;",
     "  }",
+    "  float detailLight = 0.0;",
+    "  float breeze = sin(uTime * 0.47) * 0.55 + sin(uTime * 0.83 + 0.7) * 0.45;",
+    "  if (uSceneDetail == 1.0) {",
+    "    // 挂点固定。纸签比铜铃慢半拍，横向移动背景和轮廓，防止撕裂。",
+    "    vec2 bell = uv - vec2(0.693, 0.423);",
+    "    float zone = (1.0 - smoothstep(0.025,0.040,abs(bell.x))) * (1.0 - smoothstep(0.224,0.245,bell.y));",
+    "    float wave = sin(uTime * 1.78) * (0.44 + 0.28 * breeze);",
+    "    float turn = wave * max(bell.y,0.0) * 0.032 + sin(uTime * 1.78 - 0.62) * max(bell.y - 0.11,0.0) * 0.042;",
+    "    baseUv.x += turn * zone;",
+    "    // 白墙到石阶上的疏影随着同一阵风缓慢移动，檐角保持稳定。",
+    "    if (uv.y > 0.55 && uv.x < 0.40) {",
+    "      float wall = (1.0 - smoothstep(0.20,0.40,uv.x)) * smoothstep(0.55,0.69,uv.y);",
+    "      vec2 q = vec2(uv.x * 96.0 - uv.y * 25.0,uv.y * 62.0) + vec2(breeze,0.4*breeze);",
+    "      float shade = sin(q.x + 1.7*sin(q.y*0.65)) + sin(q.y + 1.2*cos(q.x*0.56)) + sin(dot(q, vec2(1.7,1.9)));",
+    "      detailLight = wall * (0.016 - 0.057*smoothstep(0.35,2.3,shade)) * (uDarkMode > 0.5 ? 0.43 : 1.0);",
+    "    }",
+    "    if (uDarkMode > 0.5 && uv.x > 0.75) {",
+    "      float windowGlow = 1.0 - smoothstep(0.055,0.155,length((uv - vec2(0.915,0.692))*vec2(1.0,0.72)));",
+    "      detailLight += windowGlow * (0.011 + 0.007*sin(2.14*uTime) + 0.003*breeze);",
+    "    }",
+    "  } else if (uSceneDetail == 2.0) {",
+    "    // 只移动火焰上半部，瓷盏表面映出同频细光。",
+    "    float flicker = sin(uTime * 3.3) * 0.62 + sin(uTime * 5.7) * 0.38;",
+    "    vec2 flame = uv - vec2(0.960, 0.486);",
+    "    baseUv.x -= (1.0 - smoothstep(0.008,0.021,length(flame * vec2(1.8,0.62)))) * max(0.02 - flame.y,0.0) * 0.08 * flicker;",
+    "    vec2 tea = (uv - vec2(0.811, 0.694)) * vec2(1.0,3.2);",
+    "    detailLight = (1.0 - smoothstep(0.026,0.048,length(tea))) * (0.018 + 0.012 * flicker) * sin(tea.x * 110.0 + breeze);",
+    "    // 右上竹叶的投影落在窗下素墙，避开窗棂和瓷器。",
+    "    vec2 paper = (uv - vec2(0.744,0.342)) * vec2(1.0,0.54);",
+    "    float shadow = 1.0-smoothstep(0.03,0.139,length(paper));",
+    "    baseUv.x += shadow * 0.0021 * breeze;",
+    "    detailLight -= shadow * 0.017 * sin(uv.x*48.0+uv.y*28.0+breeze);",
+    "  } else if (uSceneDetail == 3.0) {",
+    "    float breast = 1.0 - smoothstep(0.015,0.057,length(uv - vec2(0.846,0.650)));",
+    "    baseUv.y += breast * 0.0015 * sin(uTime * 1.8);",
+    "    // 白鹭静立时偶尔垂首，眨眼只影响虹膜，腿和倒影不随头部摆动。",
+    "    float cycle = mod(uTime,18.0);",
+    "    if ((cycle < 2.0 || cycle > 8.6) && uv.x > 0.71 && uv.x < 0.85 && uv.y > 0.46 && uv.y < 0.60) {",
+    "      float dip = smoothstep(0.84,0.995,sin(uTime*0.43 + 0.3*sin(uTime*0.88)));",
+    "      dip *= smoothstep(0.0,0.5,max(2.0-cycle,cycle-8.6));",
+    "      vec2 neck = (uv - vec2(0.801,0.579)) * vec2(1.778,1.0);",
+    "      float head = 1.0 - smoothstep(0.041,0.065,length((uv - vec2(0.788,0.532))*vec2(1.12,1.0)));",
+    "      baseUv += vec2(-neck.y*0.5625,neck.x) * (0.105*dip*head);",
+    "      vec2 eye = uDarkMode == 1.0 ? vec2(0.7919,0.5191) : vec2(0.7924,0.5224);",
+    "      vec2 e = (baseUv-eye)*vec2(1.778,1.0);",
+    "      float blink = 1.0 - smoothstep(0.018,0.115,abs(mod(uTime + 0.52*sin(0.75*uTime),6.8)-3.2));",
+    "      baseUv.y += e.y * 3.0 * blink * (1.0-smoothstep(0.0028,0.0068,length(e)));",
+    "    }",
+    "  } else if (uSceneDetail == 4.0 && uv.y < 0.61) {",
+    "    float swing = sin(uTime * 1.16 + 19.0 * uv.x - uv.y * 2.8);",
+    "    baseUv.x += wWind * smoothstep(0.08,0.54,uv.y) * 0.0034 * swing;",
+    "  } else if (uSceneDetail == 4.0 && wWater > 0.0) {",
+    "    detailLight = wWater * (0.012+0.012*sin(uv.y*63.0+breeze)) * smoothstep(0.15,0.38,abs(uv.x-0.50));",
+    "  } else if (uSceneDetail == 5.0) {",
+    "    float lamp = 1.0 - smoothstep(0.016,0.035,length((uv - vec2(0.662,0.499)) * vec2(1.0,0.38)));",
+    "    baseUv.x += lamp * max(0.0,uv.y - 0.445) * 0.028 * breeze;",
+    "  } else if (uSceneDetail == 6.0) {",
+    "    float halo = 1.0 - smoothstep(0.015,0.105,length((uv - vec2(0.694,0.202))*vec2(1.0,0.56)));",
+    "    detailLight = halo * 0.027 * sin(uv.y * 38.0 + uTime * 0.26);",
+    "  } else if (uSceneDetail == 7.0 || uSceneDetail == 8.0 || uSceneDetail == 13.0) {",
+    "    float flutter = sin(uv.x * 49.0 + uv.y * 32.0 + breeze) * sin(uv.y * 50.0 - breeze);",
+    "    detailLight = flutter * 0.024 * wWind;",
+    "    // 柿枝、桂窗、竹林分别把光影投到白墙、窗内和左侧院墙。",
+    "    vec2 target = uSceneDetail == 7.0 ? vec2(0.911,0.657) : (uSceneDetail == 8.0 ? vec2(0.085,0.374) : vec2(0.192,0.696));",
+    "    float panel = 1.0-smoothstep(0.036,0.141,length((uv-target)*vec2(1.0,uSceneDetail==13.0?0.98:0.61)));",
+    "    float sway = sin(uTime*1.38+uv.x*8.2+uv.y*4.4) * (0.28+0.72*smoothstep(-0.25,0.85,sin(uTime*0.36+uv.x*2.6)));",
+    "    float veins = sin(uv.x*88.0+uv.y*33.0+sway+1.2*sin(uv.y*21.0)) + sin(uv.y*76.0+breeze);",
+    "    detailLight += panel * (0.012 - 0.042*smoothstep(0.28,1.95,veins)) * (uDarkMode>0.5?0.52:1.0);",
+    "    if (uSceneDetail == 8.0) detailLight += panel * 0.018 * sin(uv.x * 36.0 + uv.y * 14.0 + uTime * 0.19);",
+    "  } else if (uSceneDetail == 9.0 && wWater > 0.05) {",
+    "    float ray = sin(uv.x * 71.0 + uv.y * 9.0 + breeze) + sin(uv.y * 85.0 + uTime * 0.68);",
+    "    detailLight = 0.048 * smoothstep(1.48,2.0,ray) * wWater;",
+    "  } else if (uSceneDetail == 10.0) {",
+    "    detailLight = wWater * 0.026 * sin(uv.x * 70.0 + uTime * 0.68);",
+    "  } else if (uSceneDetail == 11.0 || uSceneDetail == 15.0) {",
+    "    detailLight = 0.024 * wWater * sin(uv.y * 123.0 - uTime * 1.32 + 2.0 * sin(uv.x * 24.0 + breeze));",
+    "  } else if (uSceneDetail == 12.0 || uSceneDetail == 16.0) {",
+    "    detailLight = 0.035 * wFlow * sin(uv.x * 16.0 + uTime * 0.31);",
+    "  } else if (uSceneDetail == 14.0) {",
+    "    detailLight = 0.029 * wWind * sin(uv.x * 28.0 + uv.y * 29.0 + breeze);",
+    "  }",
     "  baseUv = clamp(baseUv, 0.0, 1.0);",
     "  vec3 col = texture2D(uArt, baseUv).rgb;",
     "",
     "  // 3) 双相位无接缝活水/茶烟/薄岚流动（uFlowKind: 0=溪瀑水丝, 1=青瓷茶烟柔升, 2=松风薄岚缓移）",
     "  if (wFlow > 0.02 && uFlowVec.z > 0.0) {",
     "    float spd = uFlowVec.z;",
+    "    if (uLandscape > 0.5) spd *= uv.y < 0.375 ? 0.85 : (uv.y < 0.58 ? 1.16 : 0.97);",
     "    float p0 = fract(uTime * spd);",
     "    float p1 = fract(uTime * spd + 0.5);",
     "    float bl = abs(2.0 * p0 - 1.0);",
@@ -1122,6 +1253,13 @@
     "  if (guard < 0.999 && (wWater > 0.015 || wWind > 0.015 || wFlow > 0.02 || boatOff.x != 0.0 || boatOff.y != 0.0)) {",
     "    col = mix(texture2D(uArt, uv).rgb, col, guard);",
     "  }",
+    "  // 日景只增强前景中间调和颜料色差，留白与天空不加深。",
+    "  if (uDarkMode < 0.5) {",
+    "    float ink = dot(col,vec3(0.2126,0.7152,0.0722));",
+    "    float pigment = (1.0 - smoothstep(0.74,0.95,ink)) * smoothstep(0.03,0.26,ink);",
+    "    col += ((col - vec3(ink))*0.081 + (ink-0.62)*0.064) * pigment * mix(0.45,1.0,guard);",
+    "  }",
+    "  col = clamp(col + vec3(1.0,0.92,0.76) * detailLight * guard, 0.0, 1.0);",
     "  if (uNightMix > 0.001) {",
     "    col = mix(col, applyPaperNight(col), uNightMix);",
     "  } else if (uDarkMode > 1.5) {",
@@ -1205,6 +1343,7 @@
         uBoatMode: gl.getUniformLocation(prog, "uBoatMode"),
         uBamboo: gl.getUniformLocation(prog, "uBamboo"),
         uLandscape: gl.getUniformLocation(prog, "uLandscape"),
+        uSceneDetail: gl.getUniformLocation(prog, "uSceneDetail"),
         uHasRipples: gl.getUniformLocation(prog, "uHasRipples"),
         uRipples: gl.getUniformLocation(prog, "uRipples[0]")
       };
@@ -1216,14 +1355,16 @@
     }
   }
 
-  /** 按真实视口物理像素同步 WebGL 画布分辨率（绝不被 608px 临时预览图尺寸截断，确保高分屏工笔细线 1:1 锐利） */
+  // 高分屏等比限制渲染像素，避免宽高分别截断后，山水画与前景精灵错位。
   function syncGlCanvasSize(w, h) {
     if (!glCanvasEl) return;
     var vw = Math.max(320, w || window.innerWidth || 1280);
     var vh = Math.max(240, h || window.innerHeight || 800);
-    var glDpr = Math.min(2.0, window.devicePixelRatio || 1);
-    var tw = Math.max(320, Math.min(2560, Math.round(vw * glDpr)));
-    var th = Math.max(240, Math.min(1440, Math.round(vh * glDpr)));
+    var maxPixels = state.gentle ? 1600 * 900 : 3840 * 2160;
+    var glDpr = Math.min(state.gentle ? 1 : 3, window.devicePixelRatio || 1,
+      Math.sqrt(maxPixels / (vw * vh)), 4096 / Math.max(vw, vh));
+    var tw = Math.max(1, Math.round(vw * glDpr));
+    var th = Math.max(1, Math.round(vh * glDpr));
     if (glCanvasEl.width !== tw || glCanvasEl.height !== th) {
       glCanvasEl.width = tw;
       glCanvasEl.height = th;
@@ -1268,7 +1409,231 @@
     };
     img.src = url;
     if (isMask) glMaskImgObj = img;
-    else glArtImgObj = img;
+    else { glArtImgObj = img; egretTile = null; }
+  }
+
+  // 每个场景一次只处理自己的局部细节，位置用原画坐标表示。
+  var SCENE_DETAIL = {
+    "ginkgo-bell": 1, "celadon-tea": 2, "autumn-egret": 3, "wisteria-courtyard": 4,
+    "suzhou-garden": 5, "pine-moon": 6, "persimmon-eaves": 7, "osmanthus-moon": 8,
+    "ink-koi": 9, "plum-snow": 10, "orchid-pavilion": 11, "cloud-terrace": 12,
+    "bamboo-wind": 13, "peach-blossom": 14, "rain-ripple": 15, "ink-wash": 16
+  };
+
+  // 18 秒内完成一次回首、两次顺羽和抬头。头的偏航与俯仰分别投影，喙转向正面时自然缩短。
+  function egretPose(seconds) {
+    var t = seconds % 18 - 2;
+    if (t <= 0 || t >= 6.6) return null;
+    function ease(x) {
+      x = Math.min(1, Math.max(0, x));
+      return x * x * (3 - 2 * x);
+    }
+    var turn = ease((t - 0.25) / 1.85) * ease((6.35 - t) / 1.85);
+    var contact = ease((t - 1.9) / 0.43) * ease((4.7 - t) / 0.36);
+    var sweep = Math.PI * 2 * (t - 2.25) / 1.10;
+    var stroke = contact * (0.5 - 0.5 * Math.cos(sweep));
+    var yaw = Math.PI * turn, pitch = 0.334 + 0.57 * turn + 0.095 * contact;
+    return {
+      alpha: ease(t / 0.25) * ease((6.6 - t) / 0.25),
+      turn: turn, facing: -Math.cos(yaw),
+      x: 429 + 63 * turn - 20 * Math.sin(yaw) + 44 * stroke,
+      y: 184 - 25 * Math.sin(yaw) - 15 * turn + 19 * contact + 26 * stroke + 8 * contact * Math.sin(sweep),
+      dx: -208 * Math.cos(pitch) * Math.cos(yaw), dy: 208 * Math.sin(pitch),
+      blink: contact * ease((stroke - 0.55) / 0.34)
+    };
+  }
+
+  // 以 4K 原画中 (2640,940) 为局部原点。两条颈线从固定胸骨弯向枕部，保留原画的翅、腿和倒影。
+  function paintEgret(g, pose, night) {
+    var x = pose.x, y = pose.y, side = pose.facing;
+    var back = -side, arch = Math.sin(pose.turn * Math.PI);
+    var edge = night ? "#dbb98b" : "#80725e";
+    var shade = night ? "#23394e" : "#e3d7c4";
+    var plumage = night ? "#43576b" : "#fffdf5";
+    var light = night ? "#978c7e" : "#ffffff";
+    var nape = x + (45 + pose.turn * 5) * back, bend = 412 - 15 * pose.turn - 9 * arch;
+    var neck = g.createLinearGradient(0, y - 14, 0, 387);
+    neck.addColorStop(0, night ? "#36475b" : "#f3eee3");
+    neck.addColorStop(0.24, night ? "#344860" : "#f1e9db");
+    neck.addColorStop(0.57, night ? "#46596a" : "#fffdf4");
+    neck.addColorStop(0.87, night ? "#3c5064" : "#eee6d9");
+    neck.addColorStop(1, night ? "#33435400" : "#e6d8c800");
+    g.lineCap = "round";
+    g.lineWidth = 3.2;
+    var ink = g.createLinearGradient(0, 345, 0, 387);
+    ink.addColorStop(0, edge); ink.addColorStop(1, edge + "00");
+    g.strokeStyle = ink;
+    g.fillStyle = neck;
+    g.beginPath();
+    g.moveTo(383, 382);
+    g.bezierCurveTo(bend - 26, 286, nape - 24, y + 97, nape - 27, y + 51);
+    g.bezierCurveTo(nape - 28, y - 10 - 28 * pose.turn, x - 56, y - 10 - 21 * pose.turn, x - 15, y - 9);
+    g.lineTo(x + 15, y - 9);
+    g.bezierCurveTo(x + 40, y - 8, nape + 25, y + 9, nape + 27, y + 51);
+    g.bezierCurveTo(nape + 27, y + 101, bend + 34, 294, 448, 361);
+    g.quadraticCurveTo(449, 372, 457, 376);
+    g.stroke();
+    g.lineTo(446, 390);
+    g.lineTo(390, 391);
+    g.fill();
+    // 羽丝顺着颈部收拢，前胸保留底图笔触。
+    for (var k = -6; k <= 6; k++) {
+      g.strokeStyle = k % 2 ? (night ? "#c9b59726" : "#b4a48929") : (night ? "#152c413a" : "#ffffff9e");
+      g.lineWidth = 1.1 + (k + 6) % 3 * 0.62;
+      g.beginPath();
+      g.moveTo(417 + 4.6 * k, 369 - 11 * Math.sin(k * 5));
+      g.bezierCurveTo(bend + k * 4.5, 287, nape + k * 4, y + 98, nape + k * 3.9, y + 34 + 12 * Math.cos(k * 7));
+      g.stroke();
+    }
+
+    g.save();
+    g.translate(x, y);
+    // 侧脸是原画上独立的刚性部件，绕枕部转动，保留工笔眼线、额羽与喙部明暗。
+    // 正对观者时用正面投影，避免翻面瞬间头和喙消失。
+    if (Math.abs(side) >= 0.74) {
+      var r = glArtImgObj.naturalWidth / 3840;
+      var offset = night ? -5 : 0;
+      // 转向观者时侧脸和喙一起缩短，与正面投影在相同的喙尖位置交接。
+      g.scale(-side, 1);
+      g.rotate(0.334 - Math.asin(pose.dy / 208));
+      g.translate(-429, -184 - offset);
+      g.save();
+      g.beginPath();
+      g.moveTo(227, 259 + offset);
+      g.quadraticCurveTo(245, 237 + offset, 353, 183 + offset);
+      g.bezierCurveTo(398, 124 + offset, 478, 131 + offset, 500, 201 + offset);
+      g.lineTo(500, 213 + offset);
+      g.bezierCurveTo(488, 230 + offset, 468, 213 + offset, 446, 230 + offset);
+      g.quadraticCurveTo(439, 216 + offset, 402, 221 + offset);
+      g.lineTo(363, 220 + offset); g.closePath(); g.clip();
+      g.drawImage(glArtImgObj, 2850 * r, 1050 * r, 311 * r, 163 * r, 210, 110, 311, 163);
+      g.restore();
+      for (var plume = 0; plume < 3; plume++) {
+        g.lineWidth = 1.7 - plume * 0.3; g.strokeStyle = edge;
+        g.beginPath(); g.moveTo(458, 153 + offset + plume * 7);
+        g.bezierCurveTo(493, 162 + plume * 6, 526, 215 + plume * 11, 578 - plume * 16, 221 + plume * 19);
+        g.stroke();
+      }
+      if (pose.blink > 0.04) {
+        g.globalAlpha = pose.blink;
+        g.fillStyle = night ? "#354656" : "#f7efe0";
+        g.beginPath(); g.ellipse(400, 185 + offset, 13, 11, 0, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "#292623"; g.lineWidth = 2.8;
+        g.beginPath(); g.moveTo(388, 185 + offset); g.quadraticCurveTo(401, 191 + offset, 412, 181 + offset); g.stroke();
+      }
+      g.restore();
+      return;
+    }
+    var crown = g.createLinearGradient(-9, -39, 6, 34);
+    crown.addColorStop(0, light);
+    crown.addColorStop(0.54, plumage);
+    crown.addColorStop(1, shade);
+    var radius = 39 + 28 * side * side;
+    g.fillStyle = crown;
+    g.strokeStyle = edge;
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.ellipse(0, 0, radius, 38, side * 0.26, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = edge;
+    g.beginPath();
+    g.ellipse(0, 0, radius, 38, side * 0.26, Math.PI, 2 * Math.PI);
+    g.stroke();
+    for (var line = 0; line < 6; line++) {
+      g.strokeStyle = line % 2 ? (night ? "#e8dbb359" : "#af947754") : (night ? "#101e3140" : "#ffffffbc");
+      g.beginPath();
+      g.moveTo(-radius * 0.84, line * 3 - 6);
+      g.quadraticCurveTo(side * 13, line * 4 - 35, radius * 0.80, line * 3 - 6);
+      g.stroke();
+    }
+    for (var i = 0; i < 3; i++) {
+      g.lineWidth = 1.6 - i * 0.32;
+      g.beginPath();
+      g.moveTo(back * 23, -30 + i * 9);
+      g.bezierCurveTo(back * 83, -12, back * 91, 42 + i * 10, back * (146 - i * 12), 57 + i * 14);
+      g.stroke();
+    }
+    // 喙基随头部转动。喙尖沿折翼上缘向后划过，两次轻啄之间略微离开羽毛。
+    var bx = side * 47, by = 22;
+    var dx = pose.dx - bx, dy = pose.dy - by;
+    var length = Math.hypot(dx, dy);
+    g.save();
+    g.translate(bx, by);
+    g.rotate(Math.atan2(dy, dx));
+    g.fillStyle = night ? "#111e2b" : "#393529";
+    g.strokeStyle = night ? "#b09268" : "#211e1b";
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(-12, -8);
+    g.quadraticCurveTo(length * 0.53, -11, length, 0);
+    g.quadraticCurveTo(length * 0.78, 6, -12, 8);
+    g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-8, -2);
+    g.quadraticCurveTo(length * 0.44, -4, length * 0.95, 0);
+    g.strokeStyle = "#d8c6a1"; g.stroke();
+    g.restore();
+    for (var eye = -1; eye <= 1; eye += 2) {
+      var ex = side * 30 + eye * 24 * (1 - Math.abs(side));
+      if (eye * side < -0.25) continue;
+      var openness = 1 - pose.blink * 0.94;
+      g.strokeStyle = "#25241e"; g.fillStyle = "#d6ae69"; g.lineWidth = 2.6;
+      g.beginPath(); g.ellipse(ex, 0, 9, 8 * openness, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(ex, 0, 5.6, 6 * openness, 0, 0, Math.PI * 2);
+      g.fillStyle = "#14191d"; g.fill();
+      if (openness > 0.35) {
+        g.fillStyle = "#fff"; g.beginPath(); g.arc(ex - 1.7, -2.5, 1.9, 0, Math.PI * 2); g.fill();
+      }
+    }
+    g.restore();
+  }
+
+  // 只更新头颈所在的小块纹理。画笔层与底图一起采样，不会受输入时粒子淡出影响而出现重影。
+  var egretTile = null;
+  function updateEgret(gl, time) {
+    var pose = egretPose(time);
+    if (!pose && !egretTile) return;
+    var img = glArtImgObj;
+    if (!img || img.naturalWidth < 2560 || glDarkMode > 1) return;
+    var scale = img.naturalWidth / 3840;
+    var left = 2784 * scale, top = 996 * scale;
+    var w = 630 * scale, h = 426 * scale;
+    if (!egretTile) {
+      var tile = document.createElement("canvas");
+      tile.width = w; tile.height = h;
+      egretTile = tile.getContext("2d");
+    }
+    var g = egretTile;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(img, left, top, w, h, 0, 0, w, h);
+    if (pose) {
+      g.save();
+      g.setTransform(scale, 0, 0, scale, -144 * scale, -56 * scale);
+      // 取同一水平线的空白宣纸，避开右侧芦花和肩背轮廓。
+      g.save();
+      g.beginPath();
+      g.moveTo(180, 108); g.lineTo(590, 108); g.lineTo(590, 288);
+      g.lineTo(480, 317); g.lineTo(453, 345); g.lineTo(441, 347);
+      g.lineTo(390, 347); g.lineTo(378, 345); g.lineTo(180, 278); g.closePath(); g.clip();
+      g.drawImage(img, left - 540 * scale, top, w, h, 144, 56, 630, 426);
+      g.restore();
+      paintEgret(g, pose, glDarkMode === 1);
+      // 在胸口逐行接回原画，不让颈部笔触在肩线上突然截断。
+      for (var y = 339; y < 390; y += 3) {
+        var blend = (y - 339) / 51;
+        g.globalAlpha = blend * blend * (3 - 2 * blend);
+        g.drawImage(img, 3000 * scale, (940 + y) * scale, 117 * scale, 3 * scale, 360, y, 117, 3);
+      }
+      g.restore();
+      if (pose.alpha < 1) {
+        g.globalAlpha = 1 - pose.alpha;
+        g.drawImage(img, left, top, w, h, 0, 0, w, h);
+        g.globalAlpha = 1;
+      }
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, glTexArt);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, left, top, gl.RGBA, gl.UNSIGNED_BYTE, g.canvas);
+    if (!pose) egretTile = null;
   }
 
   function drawGlFrame(timeSec) {
@@ -1315,8 +1680,10 @@
       gl.uniform1f(glLocs.uBoatMode, glPreset === "rain-ripple" && glMaskReady ? 1.0 : 0.0);
       gl.uniform1f(glLocs.uBamboo, glPreset === "bamboo-wind" ? 1 : 0);
       gl.uniform1f(glLocs.uLandscape, glPreset === "ink-wash" && glMaskReady ? 1 : 0);
+      gl.uniform1f(glLocs.uSceneDetail, SCENE_DETAIL[glPreset] || 0);
     }
 
+    if (glPreset === "autumn-egret") updateEgret(gl, timeSec);
     gl.uniform1f(glLocs.uTime, timeSec);
     // 真·宣纸柔夜 420ms 平滑插值（无过渡时直接固定值，零额外循环）
     if (glLocs.uNightMix) {
@@ -1355,7 +1722,7 @@
   function syncGlLayer(w, h, preset, dark, artInfo, filterCss, blurScaleCss) {
     if (!glCanvasEl) return;
     var wantGl = Boolean(
-      state.enabled &&
+      state.enabled && !previewPreset &&
       state.animated &&
       artInfo &&
       preset !== "star-symphony" && ART_PRESET_SET[preset] &&
@@ -1396,7 +1763,7 @@
       if (nextNightTarget !== glNightTarget) {
         glNightStart = glNightMix;
         glNightTarget = nextNightTarget;
-        if (prefersReducedMotion() || document.visibilityState === "hidden" || glNightPreset !== preset) {
+        if (artInfo.url !== glArtUrl || prefersReducedMotion() || document.visibilityState === "hidden" || glNightPreset !== preset) {
           glNightMix = nextNightTarget;
           glNightStartAt = 0;
         } else {
@@ -1450,6 +1817,7 @@
     glArtUrl = "";
     glMaskUrl = "";
     glArtImgObj = null;
+    egretTile = null;
     glMaskImgObj = null;
     if (glCtx) {
       try {
@@ -1462,51 +1830,32 @@
     glCtx = glProg = glVbo = glLocs = glTexArt = glTexMask = null;
   }
 
-  /** 解析中式超拟真国画底图：优先数据桥原图（宋韵五景昼夜复用日景+真·宣纸柔夜）-> 其次内嵌预览 -> 宣纸兜底 */
+  /** 优先独立昼夜原画。悬停预览只用已加载的原画和面板小图，不请求高清资源。 */
   function resolveChineseArt(preset, dark) {
     if (!ART_PRESET_SET[preset]) return null;
-    if (DAY_ONLY_ART_SET[preset]) {
-      var dayKey = preset + ":light";
-      var visKey = preset + ":" + (dark ? "dark" : "light");
-      if (artBlobUrls[dayKey]) {
-        return {
-          url: artBlobUrls[dayKey],
-          source: dark ? "bridge-paper-night" : "bridge",
-          key: visKey,
-          synthDark: dark,
-          paperNight: dark
-        };
-      }
-      requestBridgeArt(preset, false);
-      var songInlineMap = window.__AGP_WP_INLINE_ART__;
-      if (songInlineMap && typeof songInlineMap[dayKey] === "string" && songInlineMap[dayKey]) {
-        return {
-          url: songInlineMap[dayKey],
-          source: dark ? "inline-paper-night" : "inline",
-          key: visKey,
-          synthDark: dark,
-          paperNight: dark
-        };
-      }
-      return null;
-    }
-    var theme = dark ? "dark" : "light";
-    var key = preset + ":" + theme;
-    if (artBlobUrls[key]) {
-      return { url: artBlobUrls[key], source: "bridge", key: key, synthDark: false, paperNight: false };
-    }
-    requestBridgeArt(preset, dark);
-    var inlineMap = window.__AGP_WP_INLINE_ART__;
-    if (inlineMap && typeof inlineMap === "object") {
-      if (typeof inlineMap[key] === "string" && inlineMap[key]) {
-        return { url: inlineMap[key], source: "inline", key: key, synthDark: false, paperNight: false };
-      }
-      var lightKey = preset + ":light";
-      if (dark && typeof inlineMap[lightKey] === "string" && inlineMap[lightKey]) {
-        return { url: inlineMap[lightKey], source: "inline-dark-synth", key: key, synthDark: true, paperNight: false };
-      }
-    }
-    return null;
+    var key = preset + (dark ? ":dark" : ":light");
+    var dayKey = preset + ":light";
+    var inline = window.__AGP_WP_INLINE_ART__ || {};
+    // 按 cover 后所需的物理像素选档。省电模式不拉取 4K，悬停不请求任何高清图。
+    var uhdKey = key + "-4k";
+    var useUhd = wantsUhdArt(preset) &&
+      (!artBridgeMiss[uhdKey] || Date.now() - artBridgeMiss[uhdKey] >= 15000);
+    var preferred = useUhd ? uhdKey : key;
+    if (!previewPreset && !artBlobUrls[preferred]) requestBridgeArt(preset, dark, useUhd);
+    // 窗口跨屏切换时复用已解码的同主题图，直到目标档位加载完成。
+    var loaded = artBlobUrls[preferred] || artBlobUrls[key] || artBlobUrls[uhdKey];
+    if (loaded) return { url: loaded, source: "bridge", key: key, synthDark: false, paperNight: false };
+    // 独立夜景加载期间使用内嵌夜景。旧版桥确实不支持夜景时，才用高清日景合成柔夜。
+    var useDay = dark && !previewPreset && PAPER_NIGHT_FALLBACK[preset] && artBridgeMiss[key] &&
+      bridgeAssets && bridgeAssets.indexOf(key) < 0 && artBlobUrls[dayKey];
+    var url = !useDay && inline[key];
+    if (url) return { url: url, source: "inline", key: key, synthDark: false, paperNight: false };
+    if (!dark) return null;
+    var day = artBlobUrls[dayKey] || inline[dayKey];
+    if (!day) return null;
+    var paper = Boolean(PAPER_NIGHT_FALLBACK[preset]);
+    return { url: day, key: key, synthDark: true, paperNight: paper,
+      source: paper ? (artBlobUrls[dayKey] ? "bridge-paper-night" : "inline-paper-night") : "inline-dark-synth" };
   }
 
   function loadCustomImageFromBridge() {
@@ -1522,25 +1871,28 @@
 
   function hydrateFromBridge() {
     if (destroyed) return Promise.resolve();
+    var myGen = artGen;
     lastHydrateTry = Date.now();
     return bridgeCall("/v1/wallpaper", { method: "GET" }).then(function (res) {
-      if (destroyed || !res || !res.ok || !res.json) return;
+      if (destroyed || myGen !== artGen || !res || !res.ok || !res.json) return;
       bridgeHydrated = true;
       artBridgeMiss = {};
-      scheduleArtPrecache();
+
       var data = res.json;
+      bridgeAssets = Array.isArray(data.availableAssets) ? data.availableAssets : null;
       if (!userTouched && data.config && typeof data.config === "object") {
-        // 如果磁盘上有持久化设置且用户尚未在本次会话手动改动，按磁盘设置恢复
+        // 刷新时本地选择可能领先于桌面桥，避免用旧配置覆盖刚选中的场景。
         var ck = ckRead();
-        // 磁盘尚无记录（旧版数据桥时期仅写入了 Cookie）：把当前 Cookie 设置迁移落盘，杜绝重启丢失
-        if (ck && !(data.updatedAt > 0)) scheduleRemoteSave();
-        if (!ck || data.updatedAt > 0) {
+        if (ck && (!data.updatedAt || ck.changedAt > data.updatedAt)) {
+          saveConfig();
+        } else {
           state.enabled = typeof data.config.enabled === "boolean" ? data.config.enabled : state.enabled;
           if (data.config.preset) state.preset = data.config.preset;
           state.opacity = clamp(data.config.opacity, 0.05, 0.95, state.opacity);
           state.blur = clamp(data.config.blur, 0, 20, state.blur);
           state.mode = data.config.mode === "clear" ? "clear" : "blend";
           state.fit = data.config.fit === "contain" ? "contain" : "cover";
+          if (typeof data.config.gentle === "boolean") state.gentle = data.config.gentle;
           if (typeof data.config.animated === "boolean") state.animated = data.config.animated;
           ckWrite();
         }
@@ -1716,7 +2068,7 @@
   /* ---------------- 5 套丰富中式意境画卷绘制（2x HiDPI 按需静态渲染，0 持续开销） ---------------- */
 
   /** 1. 水墨丹青 · 淡墨山水卷（装裱回纹 · 轻云淡月 · 悬崖亭松 · 玉带飞瀑 · 三缕流岚 · 孤舟帆影 · 群雁题跋） */
-  /** 宋韵五景在无数据桥时的典雅熟宣渐层兜底（重启后自动无缝切换高清 WebP 原画） */
+  /** 宋韵和雅韵在无数据桥时的典雅熟宣渐层兜底（重启后自动无缝切换高清 WebP 原画） */
   function drawSongPlaceholder(g, w, h, preset, dark) {
     var palettes = {
       "plum-snow": dark
@@ -1736,7 +2088,22 @@
         : ["#f5f4ee", "#eaf1f0", "#dee9e8", "96,150,148"],
       "suzhou-garden": dark
         ? ["#161f22", "#1c292d", "#213236", "146,192,174"]
-        : ["#f6f3ec", "#ebf2ef", "#e1ece9", "124,161,131"]
+        : ["#f6f3ec", "#ebf2ef", "#e1ece9", "124,161,131"],
+      "wisteria-courtyard": dark
+        ? ["#1b1826", "#221e31", "#28233a", "192,164,224"]
+        : ["#f7f4ee", "#f1edf6", "#eae4f2", "181,148,214"],
+      "ginkgo-bell": dark
+        ? ["#1f1c16", "#28231a", "#30291e", "232,192,102"]
+        : ["#f8f5ec", "#f5eedc", "#f0e6cc", "230,184,76"],
+      "persimmon-eaves": dark
+        ? ["#201918", "#2a201e", "#322622", "230,118,74"]
+        : ["#f7f4ec", "#f5ece3", "#efe3d6", "226,102,52"],
+      "cloud-terrace": dark
+        ? ["#151e24", "#1b2830", "#21313a", "122,188,174"]
+        : ["#f9f4e8", "#eef4f2", "#e3eeec", "92,160,142"],
+      "osmanthus-moon": dark
+        ? ["#1f1c16", "#29241b", "#312b20", "234,192,94"]
+        : ["#f8f4ea", "#f4eedc", "#eee5ce", "232,185,68"]
     };
     var pal = palettes[preset] || palettes["plum-snow"];
     var bg = g.createLinearGradient(0, 0, w, h);
@@ -3395,7 +3762,7 @@
     g.restore();
   }
 
-  /* ---------------- 双层动静分离 · 全部 12 套壁纸专属轻量动态特效层（~30fps 省电节流） ---------------- */
+  /* ---------------- 双层动静分离 · 壁纸专属轻量动态特效层（~30fps 省电节流） ---------------- */
 
   // 正文宽度跟随输入卡片，两侧和上下留渐变过渡，侧栏收起后自动恢复。
   function readingAlpha(x, y, w, h) {
@@ -3446,7 +3813,7 @@
     }
     if (preset === "rain-ripple" || preset === "peach-blossom" || preset === "ink-koi" ||
         preset === "plum-snow" || preset === "orchid-pavilion" || preset === "autumn-egret" ||
-        preset === "suzhou-garden") {
+        preset === "suzhou-garden" || preset === "wisteria-courtyard") {
       st.rings = [];
     }
 
@@ -3493,7 +3860,7 @@
         [1, 0.842, 0.645, 0.063, 0.068,  0.20, 5.5, 100]
       ].map(function (f) {
         return { row: f[0], cx: f[1], cy: f[2], rx: f[3], ry: f[4], speed: f[5],
-          angle: f[6], phase: f[6], length: f[7] * sc, nextWake: f[6], offset: 0 };
+          angle: f[6], phase: f[6], length: f[7] * sc, nextWake: f[6], offset: 0, shiftX: 0, shiftY: 0 };
       });
       // 无原画时保留矢量鱼群。
 
@@ -3570,6 +3937,7 @@
           landing: landV });
       }
       st.willow = { wait: 2.5, t: 0 };
+      st.eaves = [{ u: 0.832, v: 0.445, wait: 0.8 }, { u: 0.849, v: 0.476, wait: 2.6 }];
       for (var sw = 0; sw < 3; sw++) {
         st.items.push({ kind: "swallow", x: w * (0.1 + sw * 0.32), y: h * (0.18 + sw * 0.08), vx: 36 + rnd() * 18, s: (0.72 + rnd() * 0.24) * sc, ph: rnd() * 6.28 });
       }
@@ -3640,7 +4008,7 @@
         });
       }
     } else if (preset === "plum-snow") {
-      // 晴窗梅雪：30 远雪 + 14 中雪 + 4 近景柔雪 + 4 瓣绛红红梅 + 溪面融雪滴水涟漪 (0.42, 0.89)
+      // 晴窗梅雪：30 远雪、14 中雪、4 近景柔雪、4 瓣红梅、梅枝落雪及融水。
       st.snowBufFar = new Float32Array(30 * 3);
       st.snowBufMid = new Float32Array(14 * 3);
       for (var ps0 = 0; ps0 < 48; ps0++) {
@@ -3671,7 +4039,8 @@
           age: 1.5
         });
       }
-      st.drip = { cd: 0.9, u: 0.42, v: 0.89 };
+      st.drip = { cd: 0.9, u: 0.325, v: 0.885 };
+      st.snowShed = { wait: 3.6, u: 0.829, v: 0.222 };
     } else if (preset === "celadon-tea") {
       // 青瓷茶烟：茶盏口 (0.803, 0.680) 3 缕袅袅茶烟 + 4 团柔雾 + 10 粒书房浮尘 + 暖烛 (0.960, 0.486)
       st.teaCenter = [0.803, 0.680];
@@ -3858,15 +4227,191 @@
         [0.44, 0.83, 0.2], [0.54, 0.88, 1.5], [0.64, 0.82, 2.8], [0.76, 0.90, 4.1], [0.89, 0.87, 5.3]
       ];
       st.rippleTimer = 0.7;
+    } else if (preset === "wisteria-courtyard") {
+      // 紫藤清院：8 片双色淡藕紫/浅丁香落瓣（触清池起涟漪）+ 2 只轻蝶 + 4 处池光 + 10 粒微尘
+      st.dustBuf = new Float32Array(10 * 3);
+      for (var wp0 = 0; wp0 < 8; wp0++) {
+        var leftW = wp0 % 2 === 0;
+        st.items.push({
+          kind: "wisteria",
+          x: w * (leftW ? (0.04 + rnd() * 0.24) : (0.68 + rnd() * 0.28)),
+          y: h * (0.10 + rnd() * 0.35),
+          vx: leftW ? (7 + rnd() * 8) : -(7 + rnd() * 8),
+          vy: 13 + rnd() * 10,
+          afloat: 0,
+          age: 1.5,
+          r: (4.4 + rnd() * 2.4) * sc,
+          rot: rnd() * 6.28,
+          spin: (rnd() - 0.5) * 1.9,
+          flip: rnd() * 6.28,
+          flipSpd: 1.5 + rnd() * 1.5,
+          ph: rnd() * 6.28,
+          tone: wp0 % 3
+        });
+      }
+      for (var wd = 0; wd < 10; wd++) {
+        st.items.push({
+          kind: "dust",
+          x: wd < 5 ? w * (0.04 + rnd() * 0.28) : w * (0.68 + rnd() * 0.28),
+          y: h * (0.14 + rnd() * 0.66),
+          vx: (rnd() - 0.5) * 6,
+          vy: -(3 + rnd() * 5),
+          r: (1.2 + rnd() * 1.4) * sc,
+          ph: rnd() * 6.28
+        });
+      }
+      st.butterflies = [
+        { cu: 0.245, cv: 0.480, ru: 0.055, rv: 0.065, ph: 0.3, spd: 0.52, sz: 25 * sc, col: 2 },
+        { cu: 0.750, cv: 0.450, ru: 0.052, rv: 0.060, ph: 3.2, spd: -0.46, sz: 23 * sc, col: 3 }
+      ];
+      st.glints = [
+        [0.36, 0.89, 0.4], [0.48, 0.93, 1.8], [0.58, 0.88, 3.1], [0.66, 0.94, 4.6]
+      ];
+      st.rippleTimer = 0.7;
+    } else if (preset === "ginkgo-bell") {
+      // 银杏古刹：10 片三色扇形金杏落叶 + 古铜风铃 (0.693, 0.502) 微辉 + 12 粒斜阳金尘
+      st.bellPos = [0.693, 0.502];
+      st.dustBuf = new Float32Array(12 * 3);
+      for (var gl0 = 0; gl0 < 10; gl0++) {
+        var leftG = gl0 < 6;
+        st.items.push({
+          kind: "ginkgo",
+          x: w * (leftG ? (0.04 + rnd() * 0.30) : (0.68 + rnd() * 0.30)),
+          y: h * (0.02 + rnd() * 0.40),
+          vx: leftG ? (1 + rnd() * 6) : -(1 + rnd() * 6),
+          floorY: h * (0.87 + rnd() * 0.105),
+          settled: 0,
+          vy: 15 + rnd() * 12,
+          age: 1.5,
+          r: (8.5 + rnd() * 4.5) * sc,
+          rot: rnd() * 6.28,
+          spin: (rnd() - 0.5) * 2.1,
+          flip: rnd() * 6.28,
+          flipSpd: 1.6 + rnd() * 1.5,
+          ph: rnd() * 6.28,
+          tone: gl0 % 3
+        });
+      }
+      for (var gd = 0; gd < 12; gd++) {
+        st.items.push({
+          kind: "dust",
+          x: gd < 6 ? w * (0.04 + rnd() * 0.32) : w * (0.64 + rnd() * 0.32),
+          y: h * (0.12 + rnd() * 0.74),
+          vx: (rnd() - 0.4) * 6,
+          vy: -(3 + rnd() * 5),
+          r: (1.3 + rnd() * 1.4) * sc,
+          ph: rnd() * 6.28
+        });
+      }
+    } else if (preset === "persimmon-eaves") {
+      // 霜柿小院：7 片秋赭/金杏落叶 + 14 粒秋阳浮尘 + 3 处霜柿暖光柔晕
+      st.dustBuf = new Float32Array(14 * 3);
+      for (var pl0 = 0; pl0 < 7; pl0++) {
+        var rightP = pl0 < 5;
+        st.items.push({
+          kind: "pleaf",
+          x: w * (rightP ? (0.70 + rnd() * 0.26) : (0.08 + rnd() * 0.18)),
+          y: h * (rightP ? (0.04 + rnd() * 0.54) : (0.48 + rnd() * 0.34)),
+          vx: rightP ? -(9 + rnd() * 11) : (8 + rnd() * 9),
+          vy: 14 + rnd() * 10,
+          age: 1.5,
+          r: (5.2 + rnd() * 2.6) * sc,
+          rot: rnd() * 6.28,
+          spin: (rnd() - 0.5) * 1.8,
+          flip: rnd() * 6.28,
+          flipSpd: 1.4 + rnd() * 1.5,
+          ph: rnd() * 6.28,
+          tone: pl0 % 2
+        });
+      }
+      for (var pd2 = 0; pd2 < 14; pd2++) {
+        st.items.push({
+          kind: "dust",
+          x: w * (0.16 + rnd() * 0.68),
+          y: h * (0.12 + rnd() * 0.72),
+          vx: (rnd() - 0.5) * 6,
+          vy: -(3 + rnd() * 5),
+          r: (1.2 + rnd() * 1.5) * sc,
+          ph: rnd() * 6.28
+        });
+      }
+      st.sunSpots = [[0.82, 0.57, 28, 0.4], [0.76, 0.08, 26, 2.1], [0.14, 0.68, 24, 4.0]];
+    } else if (preset === "cloud-terrace") {
+      // 云壑晨岚：2 只高空远鹤 + 3 层中谷翻涌云海柔雾 + 晨曦主/次柔晕 + 8 粒晨光金尘
+      st.dustBuf = new Float32Array(8 * 3);
+      st.dawnSpots = [[0.520, 0.435, 96, 0.0], [0.625, 0.385, 64, 2.1]];
+      st.cranes = [
+        { cu: 0.44, cv: 0.32, ru: 0.14, rv: 0.183, spd: 0.18, ph: 0.5, sz: 44 * sc, flap: 3.4 },
+        { cu: 0.52, cv: 0.37, ru: 0.13, rv: 0.189, spd: 0.18, ph: 0.92, sz: 38 * sc, flap: 3.8 }
+      ];
+      for (var cm0 = 0; cm0 < 3; cm0++) {
+        st.extra.push({
+          u: 0.22 + cm0 * 0.22,
+          v: 0.68 + cm0 * 0.08,
+          vx: 0.0055 + cm0 * 0.0025,
+          mw: (270 + cm0 * 75) * sc,
+          mh: (56 + cm0 * 16) * sc,
+          ph: cm0 * 2.1 + rnd()
+        });
+      }
+      for (var cd0 = 0; cd0 < 8; cd0++) {
+        st.items.push({
+          kind: "dust",
+          x: w * (0.20 + rnd() * 0.60),
+          y: h * (0.16 + rnd() * 0.56),
+          vx: (rnd() - 0.5) * 6,
+          vy: -(3 + rnd() * 5),
+          r: (1.3 + rnd() * 1.4) * sc,
+          ph: rnd() * 6.28
+        });
+      }
+    } else if (preset === "osmanthus-moon") {
+      // 桂影圆窗：小铜香炉 (0.189, 0.758) 2 缕细烟 + 3 团淡雾 + 18 粒金桂花雨合批 + 圆窗柔辉 + 8 粒窗畔微尘
+      st.censerPos = [0.189, 0.758];
+      st.winGlowPos = [0.095, 0.370];
+      st.floretBuf = new Float32Array(18 * 3);
+      st.dustBuf = new Float32Array(8 * 3);
+      for (var ow = 0; ow < 2; ow++) {
+        st.items.push({ kind: "wisp", idx: ow, ph: ow * 2.6 + rnd(), amp: (5 + ow * 3) * sc, hLen: (92 + ow * 22) * sc });
+      }
+      for (var op0 = 0; op0 < 3; op0++) {
+        st.extra.push({ life: op0 / 3, spd: 0.13 + rnd() * 0.04, ox: (rnd() - 0.5) * 8 * sc, sway: (7 + rnd() * 7) * sc, ph: rnd() * 6.28, sz: (34 + rnd() * 16) * sc });
+      }
+      for (var of0 = 0; of0 < 18; of0++) {
+        st.items.push({
+          kind: "floret",
+          x: w * (0.60 + rnd() * 0.38),
+          y: h * (0.04 + rnd() * 0.84),
+          vx: -(6 + rnd() * 10),
+          vy: 14 + rnd() * 12,
+          r: (1.8 + rnd() * 1.5) * sc,
+          ph: rnd() * 6.28,
+          amber: of0 % 3 === 0
+        });
+      }
+      for (var od0 = 0; od0 < 8; od0++) {
+        st.items.push({
+          kind: "dust",
+          x: od0 < 4 ? w * (0.03 + rnd() * 0.24) : w * (0.66 + rnd() * 0.30),
+          y: h * (0.14 + rnd() * 0.68),
+          vx: (rnd() - 0.5) * 5,
+          vy: -(3 + rnd() * 4),
+          r: (1.2 + rnd() * 1.3) * sc,
+          ph: rnd() * 6.28
+        });
+      }
     }
     return st;
   }
 
   // 记录触水瞬间的坐标，后续水纹留在水面，独立于鱼尾、雨丝和花瓣。
-  function addRipple(st, x, y, radius, duration) {
-    var limit = st.preset === "rain-ripple" ? 28 : 8;
+  function addRipple(st, x, y, radius, duration, priority) {
+    // 暴雨时仍保留桨尖和柳梢两个落点，优先让它们进入前四圈水面折射。
+    var limit = st.preset === "rain-ripple" ? (priority ? 28 : 26) : 8;
     if (st.rings.length >= limit) return;
-    st.rings.push({ x: x, y: y, radius: radius, duration: duration, age: 0 });
+    var ring = { x: x, y: y, radius: radius, duration: duration, age: 0 };
+    if (priority) st.rings.unshift(ring);
+    else st.rings.push(ring);
   }
 
   /** 离屏缓存 64×64 径向光晕精灵（按 RGB 键复用，彻底消灭动态帧每帧 createRadialGradient 分配） */
@@ -4178,6 +4723,7 @@
       var cWat = dark ? "118,204,218" : "68,142,148";
       if (hasArt) {
         var koiSheet = ensureSpriteSheet("koi");
+        if (st.touch) st.touch.age = Math.min(3, st.touch.age + dt);
         for (var ks = 0; ks < st.fish.length; ks++) {
           var fk = st.fish[ks];
           var effort = 0.5 + 0.5 * Math.sin(time * (0.73 + ks * 0.045) + ks * 2.4);
@@ -4188,6 +4734,14 @@
           var ix = fk.cx + Math.cos(ang) * fk.rx;
           var iy = fk.cy + (Math.sin(ang) + 0.18 * Math.sin(2 * ang + ks)) * fk.ry;
           var pos = imgToScreen(ix, iy, w, h);
+          // 近鱼短距离探向涟漪后回到游线，不以指针位置替换鱼的常态轨迹。
+          var interest = st.touch && st.touch.fish === fk ? Math.sin(Math.PI * st.touch.age / 3) : 0;
+          var followX = interest ? Math.max(-32 * sc, Math.min(32 * sc, st.touch.x - pos[0])) * interest : 0;
+          var followY = interest ? Math.max(-16 * sc, Math.min(16 * sc, st.touch.y - pos[1])) * interest : 0;
+          fk.shiftX += (followX - fk.shiftX) * Math.min(1, dt * 4);
+          fk.shiftY += (followY - fk.shiftY) * Math.min(1, dt * 4);
+          pos[0] += fk.shiftX;
+          pos[1] += fk.shiftY;
           // 邻鱼靠近时沿纵向让出空间，错开后缓慢回到原水域。
           var avoid = 0;
           for (var kn = 0; kn < ks; kn++) {
@@ -4196,10 +4750,17 @@
             if (gap < 62 * sc) avoid += (fk.cy > other.cy ? 1 : -1) * (62 * sc - gap);
           }
           fk.offset += (avoid - fk.offset) * dt * 2;
+          var beforeX = fk.x, beforeY = fk.y;
           fk.x = pos[0];
           fk.y = pos[1] + fk.offset;
           var heading = Math.atan2((Math.cos(ang) + 0.36 * Math.cos(2 * ang + ks)) * fk.ry * fk.speed,
             -Math.sin(ang) * fk.rx * fk.speed * glArtDims[0] / glArtDims[1]);
+          if (beforeX !== undefined) {
+            var course = Math.atan2(fk.y - beforeY, fk.x - beforeX);
+            var delta = course - fk.heading;
+            heading = fk.heading + Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 5);
+          }
+          fk.heading = heading;
           var depthK = 0.5 + 0.5 * Math.sin(time * 0.38 + ks * 1.63);
           var bodyL = fk.length * (1 - 0.11 * depthK);
           fk.nextWake -= dt;
@@ -4233,7 +4794,7 @@
         }
 
         // 荷叶晶莹水珠局部柔闪
-        var dews = [[0.112, 0.470], [0.195, 0.435], [0.765, 0.445], [0.875, 0.415], [0.925, 0.485]];
+        var dews = [[0.112, 0.470], [0.195, 0.435], [0.766, 0.556], [0.798, 0.468], [0.884, 0.401]];
         for (var dw = 0; dw < dews.length; dw++) {
           var dp2 = imgToScreen(dews[dw][0], dews[dw][1], w, h);
           var da = Math.pow(0.5 + 0.5 * Math.sin(time * 2.2 + dw * 1.9), 3) * (dark ? 0.55 : 0.65);
@@ -4243,7 +4804,7 @@
         st.dewTime += dt;
         if (st.dewTime >= 9) {
           var dewT = Math.min(1, (st.dewTime - 9) / 2.2);
-          var dew = imgToScreen(0.803 - 0.059 * dewT, 0.487 + 0.086 * dewT + 0.103 * Math.pow(dewT, 8), w, h);
+          var dew = imgToScreen(0.803 - 0.059 * dewT, 0.487 + 0.086 * dewT + 0.067 * Math.pow(dewT, 8), w, h);
           drawGlowDot(g, dew[0], dew[1], 5 * sc, "235,252,255", Math.min(0.82, dewT * 4));
           if (dewT >= 1) {
             addRipple(st, dew[0], dew[1], 19 * sc, 1.4);
@@ -4627,17 +5188,33 @@
         }
         g.stroke();
       }
-      // 柳梢偶尔挂珠，沿抛物线落水。落点避开石桥与船身。
+      // 檐滴在瓦当短暂停留，逐渐加速落进船后竹丛。桨梢入水时另起一圈桨纹。
       if (hasArt) {
+        for (var eiR = 0; eiR < st.eaves.length; eiR++) {
+          var roof = st.eaves[eiR];
+          roof.wait -= dt;
+          if (roof.wait > 0) continue;
+          var fall = Math.max(0, (-roof.wait - 0.23) / 0.62);
+          var bead = imgToScreen(roof.u - 0.039 * fall, roof.v + 0.186 * fall * fall, w, h);
+          var ra = Math.min(1, -roof.wait * 5, Math.max(0, (1 - fall) * 6)) * readingAlpha(bead[0], bead[1], w, h);
+          g.fillStyle = "rgba(227,248,255," + ra * 0.84 + ")";
+          g.beginPath(); g.ellipse(bead[0], bead[1], sc * 1.3, sc * (1.7 + 3 * fall), 0.18, 0, Math.PI * 2); g.fill();
+          if (fall >= 1) roof.wait = 1.4 + st.rnd() * 3.2;
+        }
+        var stroke = time * 1.24;
+        if (Math.sin(stroke) >= 0 && Math.sin(stroke - 1.24 * dt) < 0) {
+          var splash = imgToScreen(0.921, 0.799 + boatBobUv, w, h);
+          addRipple(st, splash[0], splash[1], 37 * sc, 2.3, true);
+        }
         var drop = st.willow;
         drop.wait -= dt;
         if (drop.wait <= 0) {
           drop.t = Math.min(1, drop.t + dt * 0.95);
-          var tip = imgToScreen(0.723 - 0.064 * drop.t, 0.358 + 0.474 * drop.t * drop.t, w, h);
+          var tip = imgToScreen(0.739 - 0.080 * drop.t, 0.395 + 0.437 * drop.t * drop.t, w, h);
           g.fillStyle = "rgba(" + cRn + "," + (0.65 * readingAlpha(tip[0], tip[1], w, h)) + ")";
           g.beginPath(); g.ellipse(tip[0], tip[1], 1.6 * sc, (2 + drop.t * 2) * sc, 0, 0, Math.PI * 2); g.fill();
           if (drop.t >= 1) {
-            addRipple(st, tip[0], tip[1], 43 * sc, 2.0);
+            addRipple(st, tip[0], tip[1], 43 * sc, 2.0, true);
             drop.wait = 3.5 + st.rnd() * 4.0;
             drop.t = 0;
           }
@@ -4875,15 +5452,39 @@
         g.fill();
         g.restore();
       }
-      // 融雪水滴定时轻落未冻溪面 (0.42, 0.89) 泛起清透冰青涟漪
+      // 积雪先整团滑出枝杈，再散成错落的小雪粒。
+      var shed = st.snowShed;
+      shed.wait -= dt;
+      if (shed.wait <= 0) {
+        for (var si = 0; si < 9; si++) {
+          var fallS = Math.min(1, Math.max(0, (-shed.wait - si * 0.034) / 1.55));
+          if (!fallS || fallS >= 1) continue;
+          var su = shed.u - (0.043 + 0.016 * Math.sin(si * 4)) * fallS;
+          var sv = shed.v + (0.215 + 0.055 * Math.cos(si * 2)) * fallS * fallS;
+          var speck = imgToScreen(su, sv, w, h);
+          var snowAlpha = Math.min(1, 8 * fallS, 2 - 2 * fallS) * readingAlpha(speck[0], speck[1], w, h);
+          g.fillStyle = "rgba(246,251,255," + snowAlpha * (dark ? 0.65 : 0.91) + ")";
+          g.beginPath(); g.arc(speck[0], speck[1], (1.8 + si % 3) * sc, 0, Math.PI * 2); g.fill();
+        }
+        if (shed.wait < -1.9) {
+          shed.wait = 7 + st.rnd() * 7;
+          shed.u = shed.u > 0.82 ? 0.811 : 0.829;
+          shed.v = shed.u > 0.82 ? 0.222 : 0.505;
+        }
+      }
+      // 融水从溪岸滴入未结冰的窄水道，落点与水纹使用相同的画面坐标。
       if (st.drip) {
         st.drip.cd -= dt;
         if (st.drip.cd <= 0) {
-          st.drip.cd = 2.1 + st.rnd() * 1.6;
-          var du = 0.24 + st.rnd() * 0.30;
-          var dv = 0.84 + st.rnd() * 0.11;
-          var dp = hasArt ? imgToScreen(du, dv, w, h) : [w * du, h * dv];
-          addRipple(st, dp[0], dp[1], (20 + st.rnd() * 12) * sc, 2.2);
+          var dripT = Math.min(1, -st.drip.cd / 0.62);
+          var dp = imgToScreen(st.drip.u, st.drip.v - 0.061 * (1 - dripT * dripT), w, h);
+          g.fillStyle = "rgba(" + (dark ? "204,235,255," : "111,159,189,") + 0.78 * readingAlpha(dp[0], dp[1], w, h) + ")";
+          g.beginPath(); g.ellipse(dp[0], dp[1], 1.65 * sc, (2.0 + 1.65 * dripT) * sc, 0, 0, Math.PI * 2); g.fill();
+          if (dripT >= 1) {
+            addRipple(st, dp[0], dp[1], (20 + st.rnd() * 12) * sc, 2.2);
+            st.drip.cd = 2.1 + st.rnd() * 1.6;
+            st.drip.u = 0.261 + st.rnd() * 0.070;
+          }
         }
       }
     } else if (p === "celadon-tea") {
@@ -5028,11 +5629,15 @@
       var natSheetO = hasArt ? ensureSpriteSheet("nature") : null;
       for (var bfi = 0; bfi < st.butterflies.length; bfi++) {
         var bf = st.butterflies[bfi];
-        var bang = time * bf.spd + bf.ph;
+        // 两圈后回落到兰丛，合翅短停。用缓入缓出衔接，落点和出发点相同。
+        var bCycle = (time * Math.abs(bf.spd) + bf.ph) % 14;
+        var bProgress = Math.min(1, bCycle / 12.4);
+        var bFlying = Math.min(1, bProgress * 12, (1 - bProgress) * 12);
+        var bang = Math.sign(bf.spd) * Math.PI * 4 * (bProgress - 0.5 * Math.sin(Math.PI * 2 * bProgress) / Math.PI);
         var bu = bf.cu + Math.cos(bang) * bf.ru;
         var bv = bf.cv + Math.sin(bang * 1.5) * bf.rv;
         var bpt = hasArt ? imgToScreen(bu, bv, w, h) : [w * bu, h * bv];
-        var flapO = 0.34 + 0.66 * Math.abs(Math.sin(time * 6.2 + bf.ph));
+        var flapO = 0.34 + (0.09 + bFlying * 0.57) * Math.abs(Math.sin(time * 6.2 + bf.ph));
         var bRot = Math.atan2(Math.cos(bang * 1.5) * bf.rv * 1.5 * bf.spd, -Math.sin(bang) * bf.ru * bf.spd) * 0.28;
         g.save();
         g.translate(bpt[0], bpt[1]);
@@ -5060,6 +5665,7 @@
         addRipple(st, rpO[0], rpO[1], (18 + st.rnd() * 10) * sc, 2.1);
       }
     } else if (p === "autumn-egret") {
+      var mapleArt = hasArt ? ensureSpriteSheet("autumn") : null;
       var mCols = dark
         ? ["226,118,86", "218,158,92", "194,104,78"]
         : ["204,82,52", "214,132,58", "178,74,56"];
@@ -5109,22 +5715,26 @@
           if (ait.afloat) g.scale(1, 0.38);
           g.rotate(ait.rot);
           if (!ait.afloat) g.scale(1, Math.max(0.32, Math.abs(Math.cos(ait.flip))));
-          g.fillStyle = "rgba(" + mCols[ait.tone] + "," + ((dark ? 0.72 : 0.80) * aa).toFixed(3) + ")";
-          // 轻简五裂红枫轮廓
           var mr = ait.r;
-          g.beginPath();
-          g.moveTo(0, -mr);
-          g.lineTo(mr * 0.26, -mr * 0.35);
-          g.lineTo(mr * 0.92, -mr * 0.30);
-          g.lineTo(mr * 0.42, mr * 0.14);
-          g.lineTo(mr * 0.62, mr * 0.82);
-          g.lineTo(0, mr * 0.42);
-          g.lineTo(-mr * 0.62, mr * 0.82);
-          g.lineTo(-mr * 0.42, mr * 0.14);
-          g.lineTo(-mr * 0.92, -mr * 0.30);
-          g.lineTo(-mr * 0.26, -mr * 0.35);
-          g.closePath();
-          g.fill();
+          if (mapleArt) {
+            g.globalAlpha = (dark ? 0.82 : 0.94) * aa;
+            g.drawImage(mapleArt, ait.tone * 72, 0, 72, 72, -1.4 * mr, -1.4 * mr, 2.8 * mr, 2.8 * mr);
+          } else {
+            g.fillStyle = "rgba(" + mCols[ait.tone] + "," + ((dark ? 0.72 : 0.80) * aa).toFixed(3) + ")";
+            g.beginPath();
+            g.moveTo(0, -mr);
+            g.lineTo(mr * 0.26, -mr * 0.35);
+            g.lineTo(mr * 0.92, -mr * 0.30);
+            g.lineTo(mr * 0.42, mr * 0.14);
+            g.lineTo(mr * 0.62, mr * 0.82);
+            g.lineTo(0, mr * 0.42);
+            g.lineTo(-mr * 0.62, mr * 0.82);
+            g.lineTo(-mr * 0.42, mr * 0.14);
+            g.lineTo(-mr * 0.92, -mr * 0.30);
+            g.lineTo(-mr * 0.26, -mr * 0.35);
+            g.closePath();
+            g.fill();
+          }
           g.restore();
         } else {
           ait.x += (ait.vx + Math.sin(time * 0.8 + ait.ph) * 7) * sc * dt;
@@ -5369,6 +5979,430 @@
         var rpS = hasArt ? imgToScreen(ruS, rvS, w, h) : [w * ruS, h * rvS];
         addRipple(st, rpS[0], rpS[1], (20 + st.rnd() * 12) * sc, 2.2);
       }
+    } else if (p === "wisteria-courtyard") {
+      var wCols = dark
+        ? ["216,192,244", "232,216,250", "188,158,226"]
+        : ["184,148,218", "212,188,236", "158,122,196"];
+      var cGltW = dark ? "212,226,246" : "255,252,248";
+      var cDustW = dark ? "214,204,236" : "162,150,182";
+      var wCov = st.cover;
+      for (var wg = 0; wg < st.glints.length; wg++) {
+        var gpW = st.glints[wg];
+        var sptW = hasArt ? imgToScreen(gpW[0], gpW[1], w, h) : [w * gpW[0], h * gpW[1]];
+        var gPulW = 0.5 + 0.5 * Math.sin(time * 1.8 + gpW[2]);
+        drawGlowDot(g, sptW[0], sptW[1], (13 + gPulW * 7) * sc, cGltW, (dark ? 0.17 : 0.23) * gPulW);
+      }
+      var dBufW = st.dustBuf, dCntW = 0;
+      for (var wi2 = 0; wi2 < st.items.length; wi2++) {
+        var wit = st.items[wi2];
+        if (wit.kind === "wisteria") {
+          wit.age += dt;
+          if (wit.afloat > 0) {
+            wit.afloat += dt;
+            wit.x += (wi2 % 2 === 0 ? 5 : -5) * sc * dt;
+            wit.y += 2.0 * sc * dt;
+            wit.rot += 0.20 * dt;
+          } else {
+            wit.x += (wit.vx + Math.sin(time * 1.1 + wit.ph) * 12) * sc * dt;
+            wit.y += wit.vy * (0.86 + 0.24 * Math.sin(wit.flip)) * sc * dt;
+            wit.rot += wit.spin * dt;
+            wit.flip += wit.flipSpd * dt;
+            var wu = wCov ? (wCov.ox + wit.x * wCov.sx / w) : (wit.x / Math.max(1, w));
+            var wv = wCov ? (wCov.oy + wit.y * wCov.sy / h) : (wit.y / Math.max(1, h));
+            if (wu >= 0.305 && wu <= 0.695 && wv >= 0.865 + 0.025 * wit.tone && wv <= 0.975) {
+              wit.afloat = dt;
+              addRipple(st, wit.x, wit.y, 21 * sc, 2.1);
+            }
+          }
+          if (wit.y > h + 20 || wit.x < -24 || wit.x > w + 24 || wit.afloat >= 3.0) {
+            wit.age = 0;
+            wit.afloat = 0;
+            var lw = wi2 % 2 === 0;
+            var suW = lw ? (0.04 + st.rnd() * 0.235) : (0.68 + st.rnd() * 0.28);
+            var svW = 0.10 + st.rnd() * 0.35;
+            var spW = hasArt ? imgToScreen(suW, svW, w, h) : [w * suW, h * svW];
+            wit.x = spW[0];
+            wit.y = spW[1];
+          }
+          var waW = readingAlpha(wit.x, wit.y, w, h) * Math.min(1, wit.age * 1.6, 3.0 - wit.afloat);
+          g.save();
+          g.translate(wit.x, wit.y);
+          if (wit.afloat) g.scale(1, 0.40);
+          g.rotate(wit.rot);
+          if (!wit.afloat) g.scale(1, Math.max(0.32, Math.abs(Math.cos(wit.flip))));
+          g.fillStyle = "rgba(" + wCols[wit.tone] + "," + ((dark ? 0.70 : 0.82) * waW).toFixed(3) + ")";
+          var wr2 = wit.r;
+          g.beginPath();
+          g.ellipse(0, 0, wr2 * 0.92, wr2 * 0.62, 0, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        } else {
+          wit.x += (wit.vx + Math.sin(time * 0.75 + wit.ph) * 5) * dt;
+          wit.y += wit.vy * dt;
+          if (wit.y < 14) wit.y = h * 0.80;
+          if (readingAlpha(wit.x, wit.y, w, h) > 0.16 && dCntW + 3 <= dBufW.length) {
+            dBufW[dCntW] = wit.x; dBufW[dCntW + 1] = wit.y; dBufW[dCntW + 2] = wit.r; dCntW += 3;
+          }
+        }
+      }
+      if (dCntW) {
+        g.fillStyle = "rgba(" + cDustW + "," + (dark ? "0.28" : "0.24") + ")";
+        g.beginPath();
+        for (var wi0 = 0; wi0 < dCntW; wi0 += 3) {
+          g.moveTo(dBufW[wi0] + dBufW[wi0 + 2], dBufW[wi0 + 1]);
+          g.arc(dBufW[wi0], dBufW[wi0 + 1], dBufW[wi0 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+      var natSheetW = hasArt ? ensureSpriteSheet("nature") : null;
+      for (var wbi = 0; wbi < st.butterflies.length; wbi++) {
+        var wbf = st.butterflies[wbi];
+        var wbAng = time * wbf.spd + wbf.ph;
+        var wbu = wbf.cu + Math.cos(wbAng) * wbf.ru;
+        var wbv = wbf.cv + Math.sin(wbAng * 1.4) * wbf.rv;
+        var wbPt = hasArt ? imgToScreen(wbu, wbv, w, h) : [w * wbu, h * wbv];
+        var wbFlap = 0.34 + 0.66 * Math.abs(Math.sin(time * 6.0 + wbf.ph));
+        g.save();
+        g.translate(wbPt[0], wbPt[1]);
+        g.scale(wbFlap, 1);
+        if (natSheetW) {
+          g.globalAlpha = (dark ? 0.72 : 0.84) * readingAlpha(wbPt[0], wbPt[1], w, h);
+          g.drawImage(natSheetW, wbf.col * 128, 128, 128, 128, -wbf.sz * 0.5, -wbf.sz * 0.5, wbf.sz, wbf.sz);
+        } else {
+          g.fillStyle = "rgba(" + wCols[1] + ",0.72)";
+          g.beginPath();
+          g.ellipse(-wbf.sz * 0.16, 0, wbf.sz * 0.22, wbf.sz * 0.15, -0.3, 0, Math.PI * 2);
+          g.ellipse(wbf.sz * 0.16, 0, wbf.sz * 0.22, wbf.sz * 0.15, 0.3, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
+      st.rippleTimer -= dt;
+      if (st.rippleTimer <= 0) {
+        st.rippleTimer = 2.4 + st.rnd() * 1.6;
+        var ruW = 0.34 + st.rnd() * 0.32;
+        var rvW = 0.88 + st.rnd() * 0.085;
+        var rpW = hasArt ? imgToScreen(ruW, rvW, w, h) : [w * ruW, h * rvW];
+        addRipple(st, rpW[0], rpW[1], (20 + st.rnd() * 11) * sc, 2.2);
+      }
+    } else if (p === "ginkgo-bell") {
+      var leafSheet = ensureSpriteSheet("ginkgo");
+      var gCols = dark
+        ? ["246,214,116", "232,188,88", "252,230,152"]
+        : ["234,188,68", "216,158,52", "244,212,108"];
+      var cDustG = dark ? "238,218,162" : "188,164,112";
+      // 古铜风铃微弱暖金光泽呼吸（精准锚定铃身 (0.693, 0.502)）
+      var bPt = hasArt ? imgToScreen(st.bellPos[0], st.bellPos[1], w, h) : [w * st.bellPos[0], h * st.bellPos[1]];
+      var bPul = 0.5 + 0.5 * Math.sin(time * 1.55);
+      drawGlowDot(g, bPt[0], bPt[1], (24 + bPul * 8) * sc, "252,216,128", (dark ? 0.24 : 0.12) + bPul * 0.06);
+      var dBufG = st.dustBuf, dCntG = 0;
+      for (var gi3 = 0; gi3 < st.items.length; gi3++) {
+        var git = st.items[gi3];
+        if (git.kind === "ginkgo") {
+          git.age += dt;
+          if (git.y < git.floorY) {
+            var lift = Math.sin(git.flip);
+            var drift = Math.sin(time * 0.86 + git.ph) * 19 + Math.sin(time * 0.36) * 8;
+            git.x += (git.vx + drift) * sc * dt;
+            git.y = Math.min(git.floorY, git.y + git.vy * (0.88 + 0.35 * lift) * sc * dt);
+            git.rot += (git.spin + drift * 0.025) * dt;
+            git.flip += git.flipSpd * dt;
+          } else {
+            git.settled += dt;
+          }
+          if (git.settled > 2.8 || git.x < -28 || git.x > w + 28) {
+            git.settled = 0;
+            git.age = 0;
+            var lg = gi3 < 6;
+            var suG = lg ? (0.04 + st.rnd() * 0.30) : (0.68 + st.rnd() * 0.30);
+            var svG = lg ? (0.06 + st.rnd() * 0.34) : (0.01 + st.rnd() * 0.27);
+            var spG = hasArt ? imgToScreen(suG, svG, w, h) : [w * suG, h * svG];
+            git.x = spG[0];
+            git.y = spG[1];
+          }
+          var landFade = 1 - Math.max(0, git.settled - 1.4) / 1.4;
+          var ga = readingAlpha(git.x, git.y, w, h) * Math.min(1, git.age * 1.5, landFade);
+          g.save();
+          g.translate(git.x, git.y);
+          g.rotate(git.rot);
+          var tilt = Math.max(0.22, Math.abs(Math.cos(git.flip)));
+          g.scale(1, tilt + (0.54 - tilt) * Math.min(1, git.settled * 4));
+          if (leafSheet) {
+            g.globalAlpha = ga * (dark ? 0.78 : 0.96);
+            g.drawImage(leafSheet, git.tone * 96, 0, 96, 96, -git.r, -git.r, 2 * git.r, 2 * git.r);
+            g.restore();
+            continue;
+          }
+          g.fillStyle = "rgba(" + gCols[git.tone] + "," + ((dark ? 0.74 : 0.86) * ga).toFixed(3) + ")";
+          // 典雅折扇形银杏叶轮廓（带叶柄与顶中裂口）
+          var gr2 = git.r;
+          g.beginPath();
+          g.moveTo(0, gr2 * 0.75);
+          g.quadraticCurveTo(-gr2 * 0.92, gr2 * 0.05, -gr2 * 0.78, -gr2 * 0.62);
+          g.quadraticCurveTo(-gr2 * 0.28, -gr2 * 0.92, 0, -gr2 * 0.42);
+          g.quadraticCurveTo(gr2 * 0.28, -gr2 * 0.92, gr2 * 0.78, -gr2 * 0.62);
+          g.quadraticCurveTo(gr2 * 0.92, gr2 * 0.05, 0, gr2 * 0.75);
+          g.closePath();
+          g.fill();
+          g.restore();
+        } else {
+          git.x += (git.vx + Math.sin(time * 0.7 + git.ph) * 5) * dt;
+          git.y += git.vy * dt;
+          if (git.y < 14) git.y = h * 0.84;
+          if (readingAlpha(git.x, git.y, w, h) > 0.16 && dCntG + 3 <= dBufG.length) {
+            dBufG[dCntG] = git.x; dBufG[dCntG + 1] = git.y; dBufG[dCntG + 2] = git.r; dCntG += 3;
+          }
+        }
+      }
+      if (dCntG) {
+        g.fillStyle = "rgba(" + cDustG + "," + (dark ? "0.28" : "0.26") + ")";
+        g.beginPath();
+        for (var gi0 = 0; gi0 < dCntG; gi0 += 3) {
+          g.moveTo(dBufG[gi0] + dBufG[gi0 + 2], dBufG[gi0 + 1]);
+          g.arc(dBufG[gi0], dBufG[gi0 + 1], dBufG[gi0 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+    } else if (p === "persimmon-eaves") {
+      var persimmonArt = hasArt ? ensureSpriteSheet("autumn") : null;
+      var pCols = dark ? ["228,136,84", "208,166,94"] : ["204,106,54", "188,138,68"];
+      var cDustE = dark ? "236,208,176" : "188,158,128";
+      // 暖阳柔晕点缀丹柿（深色下保留秋院余温）
+      for (var psg = 0; psg < st.sunSpots.length; psg++) {
+        var spE = st.sunSpots[psg];
+        var sPtE = hasArt ? imgToScreen(spE[0], spE[1], w, h) : [w * spE[0], h * spE[1]];
+        var sPulE = 0.5 + 0.5 * Math.sin(time * 1.2 + spE[3]);
+        drawGlowDot(g, sPtE[0], sPtE[1], (spE[2] + sPulE * 8) * sc, "248,186,118", (dark ? 0.18 : 0.10) + sPulE * 0.05);
+      }
+      var dBufE = st.dustBuf, dCntE = 0;
+      for (var ei = 0; ei < st.items.length; ei++) {
+        var eit = st.items[ei];
+        if (eit.kind === "pleaf") {
+          eit.age += dt;
+          eit.x += (eit.vx + Math.sin(time * 1.0 + eit.ph) * 14) * sc * dt;
+          eit.y += eit.vy * (0.85 + 0.22 * Math.sin(eit.flip)) * sc * dt;
+          eit.rot += eit.spin * dt;
+          eit.flip += eit.flipSpd * dt;
+          if (eit.y > h + 20 || eit.x < -24 || eit.x > w + 24) {
+            eit.age = 0;
+            var rp = ei < 5;
+            var suE = rp ? (0.70 + st.rnd() * 0.26) : (0.08 + st.rnd() * 0.18);
+            var svE = rp ? (0.04 + st.rnd() * 0.56) : (0.49 + st.rnd() * 0.34);
+            var posE = hasArt ? imgToScreen(suE, svE, w, h) : [w * suE, h * svE];
+            eit.x = posE[0];
+            eit.y = posE[1];
+          }
+          var eaE = readingAlpha(eit.x, eit.y, w, h) * Math.min(1, eit.age * 1.5);
+          g.save();
+          g.translate(eit.x, eit.y);
+          g.rotate(eit.rot);
+          g.scale(1, Math.max(0.34, Math.abs(Math.cos(eit.flip))));
+          var er2 = eit.r;
+          if (persimmonArt) {
+            g.globalAlpha = (dark ? 0.81 : 0.92) * eaE;
+            g.drawImage(persimmonArt, (ei % 3) * 72, 72, 72, 72, -1.5 * er2, -1.5 * er2, 3 * er2, 3 * er2);
+          } else {
+            g.fillStyle = "rgba(" + pCols[eit.tone] + "," + ((dark ? 0.72 : 0.82) * eaE).toFixed(3) + ")";
+            g.beginPath();
+            g.moveTo(0, -er2);
+            g.quadraticCurveTo(er2 * 0.72, -er2 * 0.15, 0, er2);
+            g.quadraticCurveTo(-er2 * 0.72, -er2 * 0.15, 0, -er2);
+            g.fill();
+          }
+          g.restore();
+        } else {
+          eit.x += (eit.vx + Math.sin(time * 0.72 + eit.ph) * 5) * dt;
+          eit.y += eit.vy * dt;
+          if (eit.y < 14) eit.y = h * 0.84;
+          if (readingAlpha(eit.x, eit.y, w, h) > 0.16 && dCntE + 3 <= dBufE.length) {
+            dBufE[dCntE] = eit.x; dBufE[dCntE + 1] = eit.y; dBufE[dCntE + 2] = eit.r; dCntE += 3;
+          }
+        }
+      }
+      if (dCntE) {
+        g.fillStyle = "rgba(" + cDustE + "," + (dark ? "0.26" : "0.24") + ")";
+        g.beginPath();
+        for (var ei0 = 0; ei0 < dCntE; ei0 += 3) {
+          g.moveTo(dBufE[ei0] + dBufE[ei0 + 2], dBufE[ei0 + 1]);
+          g.arc(dBufE[ei0], dBufE[ei0 + 1], dBufE[ei0 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+    } else if (p === "cloud-terrace") {
+      var cDawn = dark ? "196,216,226" : "252,222,166";
+      var cDustC = dark ? "192,224,226" : "188,184,158";
+      var cBirdC = dark ? "206,226,236" : "74,98,104";
+      // 晨曦主/次柔光微呼吸
+      for (var cg = 0; cg < st.dawnSpots.length; cg++) {
+        var ds = st.dawnSpots[cg];
+        var dPt = hasArt ? imgToScreen(ds[0], ds[1], w, h) : [w * ds[0], h * ds[1]];
+        var dPul = 0.5 + 0.5 * Math.sin(time * 0.85 + ds[3]);
+        drawGlowDot(g, dPt[0], dPt[1], (ds[2] + dPul * 16) * sc, cDawn, (dark ? 0.14 : 0.16) + dPul * 0.05);
+      }
+      // 3 层中谷云海翻涌柔雾
+      var ctMist = ensureFxMistSprite(dark ? "136,178,194" : "250,248,240");
+      if (ctMist) {
+        for (var cmi = 0; cmi < st.extra.length; cmi++) {
+          var cm = st.extra[cmi];
+          cm.u += cm.vx * dt;
+          if (cm.u > 0.92) cm.u = 0.04;
+          var cmPt = hasArt ? imgToScreen(cm.u, cm.v, w, h) : [w * cm.u, h * cm.v];
+          var cmAl = (dark ? 0.16 : 0.28) * (0.74 + 0.26 * Math.sin(time * 0.42 + cm.ph)) * (0.35 + 0.65 * readingAlpha(cmPt[0], cmPt[1], w, h));
+          g.save();
+          g.globalAlpha = cmAl;
+          g.drawImage(ctMist, cmPt[0] - cm.mw * 0.5, cmPt[1] - cm.mh * 0.5, cm.mw, cm.mh);
+          g.restore();
+        }
+      }
+      // 远鹤在低处隐入谷中云带，重新升高时显出翼尖。
+      var birdSheetC = hasArt ? ensureSpriteSheet("birds") : null;
+      for (var cri = 0; cri < st.cranes.length; cri++) {
+        var cr = st.cranes[cri];
+        var crAng = time * cr.spd + cr.ph;
+        var cru = cr.cu + Math.cos(crAng) * cr.ru;
+        var crv = cr.cv + Math.sin(crAng) * cr.rv;
+        var crPt = hasArt ? imgToScreen(cru, crv, w, h) : [w * cru, h * crv];
+        // 近弧振翅、远弧滑翔，转弯时按航向缩短侧面轮廓。图集下排才是白鹤。
+        var crDx = -Math.sin(crAng), crDy = Math.cos(crAng);
+        var crDir = crDx < 0 ? -1 : 1;
+        var crDepth = 0.86 - 0.14 * crDx;
+        var crW2 = cr.sz * crDepth, crH2 = crW2 * (128 / 192);
+        var crAl = (dark ? 0.64 : 0.74) * (0.45 + 0.55 * readingAlpha(crPt[0], crPt[1], w, h));
+        var cloudLine = 0.445 + 0.037 * Math.sin(cru * 16 + time * 0.16);
+        crAl *= 1 - 0.93 * Math.min(1, Math.max(0, (crv - cloudLine) / 0.085));
+        g.save();
+        g.translate(crPt[0], crPt[1]);
+        g.rotate(crDir * crDy * 0.15);
+        g.scale(crDir * (0.53 + 0.47 * Math.abs(crDx)), 1);
+        if (birdSheetC) {
+          var liftC = crDy > 0.15 && Math.sin(time * 0.63 + cr.ph) > -0.36;
+          var wing = Math.sin(time * cr.flap + cr.ph * 2);
+          var frIdx = liftC ? 1 : wing > 0.39 ? 0 : wing < -0.39 ? 2 : 1;
+          g.globalAlpha = crAl * crDepth;
+          g.drawImage(birdSheetC, frIdx * 192, 128, 192, 128, -crW2 * 0.5, -crH2 * 0.5, crW2, crH2);
+        } else {
+          var wyC = Math.sin(time * cr.flap + cr.ph) * cr.sz * 0.16;
+          g.strokeStyle = "rgba(" + cBirdC + "," + crAl.toFixed(3) + ")";
+          g.lineWidth = Math.max(1.1, 1.4 * sc);
+          g.beginPath();
+          g.moveTo(-cr.sz * 0.25, -wyC);
+          g.quadraticCurveTo(-cr.sz * 0.10, -cr.sz * 0.14, 0, 0);
+          g.quadraticCurveTo(cr.sz * 0.10, -cr.sz * 0.14, cr.sz * 0.25, -wyC);
+          g.stroke();
+        }
+        g.restore();
+      }
+      var dBufC = st.dustBuf, dCntC = 0;
+      for (var ci3 = 0; ci3 < st.items.length; ci3++) {
+        var cit = st.items[ci3];
+        cit.x += (cit.vx + Math.sin(time * 0.68 + cit.ph) * 5) * dt;
+        cit.y += cit.vy * dt;
+        if (cit.y < 14) cit.y = h * 0.72;
+        if (readingAlpha(cit.x, cit.y, w, h) > 0.16 && dCntC + 3 <= dBufC.length) {
+          dBufC[dCntC] = cit.x; dBufC[dCntC + 1] = cit.y; dBufC[dCntC + 2] = cit.r; dCntC += 3;
+        }
+      }
+      if (dCntC) {
+        g.fillStyle = "rgba(" + cDustC + "," + (dark ? "0.26" : "0.24") + ")";
+        g.beginPath();
+        for (var ci0 = 0; ci0 < dCntC; ci0 += 3) {
+          g.moveTo(dBufC[ci0] + dBufC[ci0 + 2], dBufC[ci0 + 1]);
+          g.arc(dBufC[ci0], dBufC[ci0 + 1], dBufC[ci0 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+    } else if (p === "osmanthus-moon") {
+      var cenPt = hasArt ? imgToScreen(st.censerPos[0], st.censerPos[1], w, h) : [w * st.censerPos[0], h * st.censerPos[1]];
+      var wgPt = hasArt ? imgToScreen(st.winGlowPos[0], st.winGlowPos[1], w, h) : [w * st.winGlowPos[0], h * st.winGlowPos[1]];
+      var cSmkO = dark ? "196,214,224" : "244,242,236";
+      var cOsmG = dark ? "246,208,108" : "232,184,66";
+      var cOsmA = dark ? "238,166,86" : "222,138,56";
+      var cDustO = dark ? "236,218,168" : "182,164,120";
+      // 左侧素绢圆窗淡金日光/月影柔呼吸晕
+      var wPulO = 0.5 + 0.5 * Math.sin(time * 1.15);
+      drawGlowDot(g, wgPt[0], wgPt[1], (58 + wPulO * 12) * sc, "252,224,148", (dark ? 0.22 : 0.14) + wPulO * 0.05);
+      // 小铜香炉口 3 团淡雅清烟柔和升散
+      var osmMist = ensureFxMistSprite(cSmkO);
+      if (osmMist) {
+        for (var opi = 0; opi < st.extra.length; opi++) {
+          var opf = st.extra[opi];
+          opf.life += opf.spd * dt;
+          if (opf.life >= 1) opf.life -= 1;
+          var oEnv = Math.sin(opf.life * Math.PI);
+          var oxS = cenPt[0] + opf.ox + Math.sin(time * 0.72 + opf.ph + opf.life * 3.0) * opf.sway * (0.35 + opf.life);
+          var oyS = cenPt[1] - (8 + opf.life * 125) * sc;
+          var oSzS = opf.sz * (0.60 + opf.life * 0.85);
+          g.save();
+          g.globalAlpha = oEnv * (dark ? 0.15 : 0.22) * (0.45 + 0.55 * readingAlpha(oxS, oyS, w, h));
+          g.drawImage(osmMist, oxS - oSzS * 0.5, oyS - oSzS * 0.34, oSzS, oSzS * 0.68);
+          g.restore();
+        }
+      }
+      // 2 缕极细雅香烟 + 18 粒金桂花雨合批 + 8 粒窗畔微尘合批
+      g.lineCap = "round";
+      var flBuf = st.floretBuf, flCnt = 0;
+      var flAmBuf = st.dustBuf, dCntO = 0;
+      for (var omi = 0; omi < st.items.length; omi++) {
+        var omit = st.items[omi];
+        if (omit.kind === "wisp") {
+          var wx0 = cenPt[0] + (omit.idx - 0.5) * 6 * sc;
+          var wy0 = cenPt[1] - 3 * sc;
+          var sw1 = Math.sin(time * 0.88 + omit.ph) * omit.amp;
+          var sw2 = Math.cos(time * 0.72 + omit.ph * 1.2) * omit.amp * 1.25;
+          var wAlO = (dark ? 0.17 : 0.24) * (0.74 + 0.26 * Math.sin(time * 0.6 + omit.ph));
+          g.strokeStyle = "rgba(" + cSmkO + "," + wAlO.toFixed(3) + ")";
+          g.lineWidth = (2.2 - omit.idx * 0.4) * sc;
+          g.beginPath();
+          g.moveTo(wx0, wy0);
+          g.bezierCurveTo(wx0 + sw1, wy0 - omit.hLen * 0.35, wx0 - sw2, wy0 - omit.hLen * 0.70, wx0 + sw1 * 0.6, wy0 - omit.hLen);
+          g.stroke();
+        } else if (omit.kind === "floret") {
+          omit.x += (omit.vx + Math.sin(time * 1.2 + omit.ph) * 11) * sc * dt;
+          omit.y += omit.vy * sc * dt;
+          if (omit.y > h * 0.96 || omit.x < w * 0.30) {
+            var suO = 0.60 + st.rnd() * 0.38;
+            var svO = 0.04 + st.rnd() * 0.58;
+            var spO = hasArt ? imgToScreen(suO, svO, w, h) : [w * suO, h * svO];
+            omit.x = spO[0];
+            omit.y = spO[1];
+          }
+          if (readingAlpha(omit.x, omit.y, w, h) > 0.12 && flCnt + 3 <= flBuf.length) {
+            flBuf[flCnt] = omit.x; flBuf[flCnt + 1] = omit.y; flBuf[flCnt + 2] = omit.r; flCnt += 3;
+          }
+        } else {
+          omit.x += (omit.vx + Math.sin(time * 0.7 + omit.ph) * 4) * dt;
+          omit.y += omit.vy * dt;
+          if (omit.y < 14) omit.y = h * 0.80;
+          if (readingAlpha(omit.x, omit.y, w, h) > 0.16 && dCntO + 3 <= flAmBuf.length) {
+            flAmBuf[dCntO] = omit.x; flAmBuf[dCntO + 1] = omit.y; flAmBuf[dCntO + 2] = omit.r; dCntO += 3;
+          }
+        }
+      }
+      if (flCnt) {
+        g.fillStyle = "rgba(" + cOsmG + "," + (dark ? "0.72" : "0.86") + ")";
+        g.beginPath();
+        for (var fi2 = 0; fi2 < flCnt; fi2 += 6) {
+          g.moveTo(flBuf[fi2] + flBuf[fi2 + 2], flBuf[fi2 + 1]);
+          g.arc(flBuf[fi2], flBuf[fi2 + 1], flBuf[fi2 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+        g.fillStyle = "rgba(" + cOsmA + "," + (dark ? "0.66" : "0.78") + ")";
+        g.beginPath();
+        for (var fi3 = 3; fi3 < flCnt; fi3 += 6) {
+          g.moveTo(flBuf[fi3] + flBuf[fi3 + 2], flBuf[fi3 + 1]);
+          g.arc(flBuf[fi3], flBuf[fi3 + 1], flBuf[fi3 + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
+      if (dCntO) {
+        g.fillStyle = "rgba(" + cDustO + "," + (dark ? "0.26" : "0.24") + ")";
+        g.beginPath();
+        for (var odi = 0; odi < dCntO; odi += 3) {
+          g.moveTo(flAmBuf[odi] + flAmBuf[odi + 2], flAmBuf[odi + 1]);
+          g.arc(flAmBuf[odi], flAmBuf[odi + 1], flAmBuf[odi + 2], 0, Math.PI * 2);
+        }
+        g.fill();
+      }
     }
     if (st.rings) {
       glRippleBuf.fill(0);
@@ -5378,7 +6412,8 @@
           : (p === "plum-snow" ? (dark ? "186,214,234" : "104,136,158")
             : (p === "orchid-pavilion" ? (dark ? "174,218,202" : "96,144,124")
               : (p === "autumn-egret" ? (dark ? "214,196,172" : "136,118,98")
-                : (p === "suzhou-garden" ? (dark ? "180,218,214" : "96,142,138") : cRn)))));
+                : (p === "suzhou-garden" ? (dark ? "180,218,214" : "96,142,138")
+                  : (p === "wisteria-courtyard" ? (dark ? "204,186,236" : "138,118,176") : cRn))))));
       var isRainScene = p === "rain-ripple";
       var hiTint = dark ? "228,248,255" : "255,253,246";
       var dkTint = dark ? "196,236,252" : "16,48,70";
@@ -5523,6 +6558,23 @@
     }
   }
 
+  // 只在实际池面回应鼠标。采用原图坐标排除廊桥、两侧荷叶和输入卡片。
+  function touchPond(st, x, y, now) {
+    var c = st.cover;
+    var u = c.ox + x / st.w * c.sx, v = c.oy + y / st.h * c.sy;
+    if (u < 0.32 || u > 0.93 || v < 0.62 || v > 0.96 || (u > 0.66 && v < 0.76)) return;
+    if (readingBox && x >= readingBox.left && x <= readingBox.right && y >= readingBox.top - 12) return;
+    if (st.touch && now - st.touch.at < 560) return;
+    addRipple(st, x, y, 34 * st.sc, 1.5);
+    var nearest = null, distance = 200 * st.sc;
+    for (var i = 0; i < st.fish.length; i++) {
+      var fish = st.fish[i];
+      var d = Math.hypot(fish.x - x, fish.y - y);
+      if (d < distance) { nearest = fish; distance = d; }
+    }
+    st.touch = { x: x, y: y, at: now, age: 0, fish: nearest };
+  }
+
   function stopFxLoop() {
     if (fxRaf) {
       window.cancelAnimationFrame(fxRaf);
@@ -5555,18 +6607,18 @@
     if (!lastFxAt) lastFxAt = ts;
     var deltaMs = ts - lastFxAt;
     // 前台 30fps 丝滑渲染；窗口失焦（切到其他软件办公）自动平滑降频至 10fps，GPU/CPU 再省 67%
-    var frameMs = winFocused ? 32 : 100;
+    var frameMs = !winFocused ? 100 : state.gentle ? 65 : 32;
     if (deltaMs >= frameMs) {
       lastFxAt = ts;
       var dt = Math.min(winFocused ? 0.08 : 0.14, Math.max(0.001, deltaMs / 1000));
-      stepFxNow(dt);
+      stepFxNow(state.gentle ? dt * 0.65 : dt);
     }
     fxRaf = window.requestAnimationFrame(fxTick);
   }
 
   function syncFxLayer(w, h, preset, dark, filterCss, blurScaleCss) {
     if (!fxCanvasEl) return;
-    var shouldRun = Boolean(state.enabled && state.animated && !(state.preset === "custom" && state.customUrl));
+    var shouldRun = Boolean(!previewPreset && state.enabled && state.animated && !(state.preset === "custom" && state.customUrl));
     fxCanvasEl.classList.toggle("show", shouldRun);
     if (!shouldRun) {
       stopFxLoop();
@@ -5580,7 +6632,7 @@
     if (fxCanvasEl.style.transform !== blurScaleCss) fxCanvasEl.style.transform = blurScaleCss;
 
     // 前景粒子/雨丝/水波在主流高分屏以最高 1.75x 渲染，兼顾细腻锐利与低填充开销
-    var fxDpr = Math.min(1.75, window.devicePixelRatio || 1);
+    var fxDpr = Math.min(state.gentle ? 1 : 1.75, window.devicePixelRatio || 1);
     var nextKey = preset + "|" + (dark ? "d" : "l") + "|" + w + "x" + h + "@" + fxDpr;
     if (nextKey !== fxKey || !fxState) {
       fxKey = nextKey;
@@ -5611,6 +6663,20 @@
     // 墨韵融合模式：在侧栏区域叠加宽幅 76px 柔雾宣纸云纱，零生硬切线且画卷一体贯通
     "#agp-wallpaper-root[data-mode='blend'][data-has-sidebar='1'] .agp-wp-veil{display:block;background:linear-gradient(to right,rgba(252,250,245,.58) 0px,rgba(252,250,245,.50) calc(var(--agp-wp-side-w,240px) - 22px),rgba(252,250,245,0) calc(var(--agp-wp-side-w,240px) + 56px))}",
     "#agp-wallpaper-root[data-mode='blend'][data-theme='dark'][data-has-sidebar='1'] .agp-wp-veil{display:block;background:linear-gradient(to right,rgba(16,20,28,.62) 0px,rgba(16,20,28,.54) calc(var(--agp-wp-side-w,240px) - 22px),rgba(16,20,28,0) calc(var(--agp-wp-side-w,240px) + 56px))}",
+    // 欢迎语只衬一层淡纸。输入框常会自动聚焦，不能据此把整列当作正文。
+    "#agp-wallpaper-root[data-scroll-art]{--wp-paper:255,251,244;--wp-center:calc(var(--wp-left) + var(--wp-width) / 2)}",
+    "#agp-wallpaper-root[data-scroll-art][data-theme='dark']{--wp-paper:6,10,15}",
+    "#agp-wallpaper-root[data-scroll-art] .agp-wp-veil{display:block;z-index:1;background:linear-gradient(to bottom,rgba(var(--wp-paper),.49),transparent 80px)}",
+    "#agp-wallpaper-root[data-scroll-art][data-mode='blend'][data-has-sidebar='1'] .agp-wp-veil{background:linear-gradient(to right,rgba(var(--wp-paper),.74),rgba(var(--wp-paper),.62) calc(var(--agp-wp-side-w) - 36px),rgba(var(--wp-paper),.38) calc(var(--agp-wp-side-w) + 16px),rgba(var(--wp-paper),.09) calc(var(--agp-wp-side-w) + 94px),transparent calc(var(--agp-wp-side-w) + 166px)),linear-gradient(to bottom,rgba(var(--wp-paper),.48),transparent 80px)}",
+    "#agp-wallpaper-root[data-scroll-art][data-reader] .agp-wp-veil:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse clamp(260px,calc(var(--wp-width) * .5),400px) clamp(110px,18vh,180px) at var(--wp-center) 50%,rgba(var(--wp-paper),.53) 32%,rgba(var(--wp-paper),.28) 60%,rgba(var(--wp-paper),.05) 85%,transparent)}",
+    // 有消息时向正文四周平缓过渡，输入框自己的预排版节点不算消息。
+    "body:has(:is(main,[data-agp-wp-main]) :is(.prose,.markdown-body,[data-message-id],pre):not([hidden],[hidden] *,[data-testid='agent-input-box'] *)) #agp-wallpaper-root[data-scroll-art][data-reader] .agp-wp-veil:before{background:radial-gradient(ellipse calc(var(--wp-width) * .93) 82vh at var(--wp-center) 47%,rgba(var(--wp-paper),.66) 30%,rgba(var(--wp-paper),.55) 60%,rgba(var(--wp-paper),.18) 85%,transparent)}",
+    // 只羽化输入卡片背后的纯色层，保留原画和文字的清晰度。
+    "#agp-wallpaper-root[data-scroll-art][data-reader] .agp-wp-veil:after{content:'';position:absolute;left:calc(var(--wp-left) - 8px);width:calc(var(--wp-width) + 16px);top:calc(var(--wp-input) - 8px);height:calc(var(--wp-bottom) - var(--wp-input) + 16px);border-radius:32px;background:rgba(var(--wp-paper),.76);filter:blur(18px)}",
+    "#agp-wallpaper-root[data-scroll-art] .agp-wp-fx{transition:opacity .28s ease}",
+    "body:has([data-testid='agent-input-box'][data-typing='true']) #agp-wallpaper-root[data-scroll-art] .agp-wp-fx{opacity:.28}",
+    "#agp-wallpaper-root[data-scroll-art][data-gentle] .agp-wp-fx{opacity:.62}",
+    "@media(prefers-reduced-motion:reduce){#agp-wallpaper-root,#agp-wallpaper-root .agp-wp-art,#agp-wallpaper-root[data-scroll-art] .agp-wp-fx{transition:none}}",
     // 墨韵融合下微调侧栏宣纸/深墨色温与文本护眼字晕
     "body[data-agp-wp-on='1']:not([data-agp-wp-clear='1']) [data-agp-wp-sidebar='1']{background-color:rgba(251,249,244,0.86)!important}",
     "body[data-agp-wp-on='1']:not([data-agp-wp-clear='1']) [data-agp-wp-sidebar='1'] :is(span,p,a,button,label,h1,h2,h3,h4,li){text-shadow:0 0 5px rgba(255,253,248,0.92),0 0 2px rgba(255,255,255,0.88)}",
@@ -5648,8 +6714,23 @@
     "body[data-agp-wp-clear='1'] [data-agp-wp-sidebar='1'],body[data-agp-wp-clear='1'] aside:not([data-agp-wp-sidebar='1'] *),body[data-agp-wp-clear='1'] nav:not([data-agp-wp-sidebar='1'] *){background-color:rgba(251,248,241,0.56)!important;-webkit-backdrop-filter:blur(14px) saturate(1.12)!important;backdrop-filter:blur(14px) saturate(1.12)!important;border-right:1px solid rgba(154,138,112,0.18)!important}",
     "body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] #root,body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] main,body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] [data-agp-wp-main='1'],body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] [class*='shell-canvas'],body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] [class*='bg-background']{background-color:rgba(16,20,28,var(--agp-wp-scrim,0.68))!important}",
     "body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] [data-agp-wp-sidebar='1'],body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] aside:not([data-agp-wp-sidebar='1'] *),body[data-agp-wp-clear='1'][data-agp-wp-theme='dark'] nav:not([data-agp-wp-sidebar='1'] *){background-color:rgba(16,20,28,0.58)!important;-webkit-backdrop-filter:blur(14px) saturate(1.12)!important;backdrop-filter:blur(14px) saturate(1.12)!important;border-right:1px solid rgba(130,156,188,0.18)!important}",
-    // 扩展双星芒菜单：加入顶部双标签页与紧凑型 2 列壁纸选择器（10 套中式标准高度无滚一屏展示，矮屏自动分页）
-    ".agp-skin-menu.agp-wp-enhanced{width:min(248px,calc(100vw - 16px));max-height:min(86vh,600px);box-sizing:border-box}",
+    // 壁纸面板单独使用接近实色的纸面，使选项不会被画中深色窗棂干扰。
+    ".agp-skin-menu.agp-wp-enhanced{width:min(312px,calc(100vw - 16px));max-height:calc(100vh - 16px);box-sizing:border-box;padding:9px;--wp-ink:#256457;--wp-wash:#e4efe9;--wp-muted:#716654;--wp-edge:rgba(100,78,46,.15)}",
+    "body[data-agp-wp-on='1'] .agp-skin-menu.agp-wp-enhanced{background:rgba(252,250,244,.96)!important;color:#2d3837!important;backdrop-filter:blur(16px)!important}",
+    ".agp-skin-menu.agp-wp-enhanced[data-wp-dark='1']{--wp-ink:#a6dbc8;--wp-wash:#254039;--wp-muted:#b7c9d1;--wp-edge:rgba(192,210,222,.18)}",
+    "body[data-agp-wp-on='1'][data-agp-wp-theme='dark'] .agp-skin-menu.agp-wp-enhanced{background:rgba(21,29,37,.97)!important;color:#e1eae9!important;color-scheme:dark}",
+    ".agp-skin-menu.agp-wp-enhanced :is(button,span){text-shadow:none!important}",
+    ".agp-skin-menu.agp-wp-enhanced button{font-family:inherit;font-size:12px;line-height:1.4}",
+    ".agp-skin-menu.agp-wp-enhanced :is(button,input):focus-visible{outline:2px solid var(--wp-ink);outline-offset:1px}",
+    ".agp-wp-enhanced .head{padding:3px 6px 7px;font-size:13px;letter-spacing:.05em}",
+    ".agp-wp-enhanced .row{flex-shrink:0;padding:6px 8px}",
+    ".agp-wp-controls{display:flex;align-items:center;gap:8px;padding:0 4px}",
+    ".agp-wp-enhanced .agp-wp-controls .row{width:auto;flex:1;background:transparent}",
+    ".agp-wp-controls .agp-wp-peek{flex:none;padding:3px 12px;color:var(--wp-ink);background:var(--wp-wash);border:0}",
+    ".agp-wp-peek:disabled,.agp-wp-card:disabled{opacity:.45;cursor:default}",
+    ".agp-skin-menu.agp-wp-enhanced.agp-wp-folded{width:auto;padding:4px;border-radius:12px}",
+    ".agp-wp-folded>:not(.agp-wp-pane),.agp-wp-folded .agp-wp-pane>:not(.agp-wp-controls),.agp-wp-folded .agp-wp-controls .row{display:none!important}",
+    ".agp-wp-folded .agp-wp-pane,.agp-wp-folded .agp-wp-controls{padding:0}",
     ".agp-wp-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:2px 4px 5px;border-bottom:1px solid var(--agp-border,rgba(20,40,70,.10));margin-bottom:3px}",
     ".agp-wp-tab{position:relative;border:0;border-radius:7px;padding:4px 6px;font:12px/1.2 inherit;font-weight:600;background:transparent;color:inherit;opacity:.68;cursor:pointer;transition:all .14s ease}",
     ".agp-wp-tab:hover{background:var(--agp-hover,rgba(90,120,170,.10));opacity:1}",
@@ -5660,11 +6741,28 @@
     ".agp-wp-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:1px 4px}",
     ".agp-wp-theme-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:1px 4px}",
     ".agp-wp-theme-grid .agp-wp-card{box-sizing:border-box;min-width:0;min-height:28px;padding:4px 6px;gap:5px;font-size:11.5px;line-height:1.2;position:relative}",
-    ".agp-wp-theme-grid .agp-wp-card.active::after{content:'';position:absolute;top:4px;right:4px;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.85}",
-    ".agp-wp-pager{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 4px 0}",
-    ".agp-wp-pager-btn{border:1px solid var(--agp-border,rgba(20,40,70,.12));border-radius:6px;padding:2px 9px;font:12px/1.1 inherit;background:transparent;color:inherit;cursor:pointer;opacity:.82}",
+    ".agp-wp-enhanced .agp-wp-theme-grid{gap:6px;padding:5px 4px}",
+    ".agp-wp-theme-grid .agp-wp-card.agp-wp-scene{padding:4px;gap:7px;border:1px solid var(--wp-edge);border-radius:8px;background:transparent;min-height:44px}",
+    ".agp-wp-theme-grid .agp-wp-scene:is(:hover,:focus-visible){border-color:var(--wp-ink);background:var(--wp-wash)}",
+    ".agp-wp-thumb{width:42%;max-width:58px;aspect-ratio:16/10;object-fit:cover;display:block;border-radius:5px;box-shadow:0 0 0 1px var(--wp-edge)}",
+    ".agp-wp-theme-grid .agp-wp-card.agp-wp-scene.active{border-color:var(--wp-ink);color:var(--wp-ink);background:var(--wp-wash);font-weight:600}",
+    ".agp-wp-theme-grid .agp-wp-scene.active::after{content:'✓';position:absolute;top:2px;left:2px;display:grid;place-items:center;border-radius:5px;color:var(--wp-wash);background:var(--wp-ink);width:15px;height:15px;font-size:11px;font-weight:700}",
+    ".agp-wp-enhanced :is(.agp-wp-tab,.agp-wp-gtab,.agp-wp-pager-btn,.agp-wp-seg button,.agp-wp-card).active{color:var(--wp-ink);background:var(--wp-wash)}",
+    ".agp-wp-enhanced .agp-wp-pager{padding:2px 4px;gap:4px}",
+    ".agp-wp-enhanced .agp-wp-pager-btn{padding:5px 1px;border-color:transparent;opacity:.9}",
+    ".agp-wp-enhanced .agp-wp-pager-btn.active{box-shadow:inset 0 -2px var(--wp-ink);border-radius:4px 4px 0 0}",
+    ".agp-wp-enhanced .agp-wp-pager-btn.active::after,.agp-wp-enhanced .agp-wp-gtab.active::after{display:none}",
+    ".agp-wp-enhanced .agp-wp-slider-row input[type='range']{accent-color:var(--wp-ink);height:15px}",
+    ".agp-wp-enhanced .agp-wp-motion{grid-template-columns:repeat(3,minmax(0,1fr))}",
+    ".agp-wp-enhanced .agp-wp-pane{gap:4px}",
+    ".agp-wp-enhanced .agp-wp-tab.wp-on::after{background:var(--wp-ink);box-shadow:none}",
+    "@media(max-height:640px){.agp-wp-enhanced .agp-wp-pane{gap:1px}.agp-wp-enhanced .agp-wp-theme-grid{gap:3px;padding:2px 4px}.agp-wp-enhanced .agp-wp-theme-grid .agp-wp-card.agp-wp-scene{min-height:30px;padding:2px}.agp-wp-enhanced .agp-wp-thumb{width:42px}.agp-wp-enhanced .agp-wp-slider-row{display:grid;grid-template-columns:108px 1fr;align-items:center;gap:8px}}",
+    "@media(max-width:321px){.agp-wp-enhanced .agp-wp-thumb{width:30%}.agp-wp-enhanced .agp-wp-scene{gap:3px}}",
+    ".agp-wp-pager{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:1px 4px 1px}",
+    ".agp-wp-pager-btn{position:relative;border:1px solid var(--agp-border,rgba(20,40,70,.12));border-radius:6px;padding:3px 4px;font:10.5px/1.2 inherit;background:transparent;color:inherit;cursor:pointer;opacity:.76;text-align:center}",
     ".agp-wp-pager-btn:hover{background:var(--agp-hover,rgba(90,120,170,.12));opacity:1}",
-    ".agp-wp-pager-lbl{font-size:11px;opacity:.78;text-align:center;flex:1;user-select:none}",
+    ".agp-wp-pager-btn.active{background:var(--agp-active,rgba(120,160,220,.20));border-color:transparent;font-weight:600;opacity:1}",
+    ".agp-wp-pager-btn.has-cur::after{content:'';position:absolute;top:3px;right:4px;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.75}",
     ".agp-wp-gtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:1px 4px}",
     ".agp-wp-gtab{position:relative;border:1px solid var(--agp-border,rgba(20,40,70,.10));border-radius:6px;padding:3px 4px;font:11px/1.2 inherit;background:transparent;color:inherit;opacity:.72;cursor:pointer;text-align:center}",
     ".agp-wp-gtab:hover{background:var(--agp-hover,rgba(90,120,170,.10));opacity:1}",
@@ -5822,13 +6920,15 @@
     if (destroyed) return;
     ensureLayer();
     if (!rootEl || !document.body) return;
-    var on = Boolean(state.enabled);
+    var on = Boolean(state.enabled || previewPreset);
     var dark = isDark();
     var themeStr = dark ? "dark" : "light";
     rootEl.classList.toggle("on", on);
+    rootEl.toggleAttribute("data-gentle", state.gentle);
     if (rootEl.getAttribute("data-mode") !== state.mode) rootEl.setAttribute("data-mode", state.mode);
     if (rootEl.getAttribute("data-theme") !== themeStr) rootEl.setAttribute("data-theme", themeStr);
 
+    if (currentSkinId() === "wallpaper-match") window.AgpSkins.invalidate();
     if (!on) {
       document.body.removeAttribute("data-agp-wp-on");
       document.body.removeAttribute("data-agp-wp-clear");
@@ -5862,6 +6962,8 @@
       if (rootEl.style.opacity !== opStr) rootEl.style.opacity = opStr;
     }
 
+    var isScroll = (previewPreset || state.preset !== "custom") && groupOfPreset(effectivePreset()) === "chinese";
+    rootEl.toggleAttribute("data-scroll-art", Boolean(isScroll));
     var sideW = syncLayoutTargets(true);
     if (sideW !== lastSideW) {
       lastSideW = sideW;
@@ -5873,7 +6975,7 @@
     var filterCss = state.blur > 0 ? ("blur(" + state.blur.toFixed(1) + "px)") : "none";
     // 模糊时轻度放大图层，配合容器 overflow:hidden 彻底消除边缘虚化白/暗边
     var blurScaleCss = state.blur > 0 ? ("scale(" + (1 + state.blur * 0.006).toFixed(3) + ")") : "none";
-    var useCustom = state.preset === "custom" && Boolean(state.customUrl);
+    var useCustom = !previewPreset && state.preset === "custom" && Boolean(state.customUrl);
 
     if (useCustom) {
       canvasEl.classList.remove("show");
@@ -5904,7 +7006,13 @@
     if (artInfo && artImgEl) {
       canvasEl.classList.remove("show");
       artImgEl.classList.add("show");
-      if (artImgEl.src !== artInfo.url) artImgEl.src = artInfo.url;
+      if (artImgEl.src !== artInfo.url) {
+        artImgEl.src = artInfo.url;
+        if (!previewPreset && artActiveKey && artActiveKey !== artInfo.key && !prefersReducedMotion() && rootEl.animate) {
+          var strength = Number(rootEl.style.opacity);
+          rootEl.animate([{opacity: strength * 0.68}, {opacity: strength}], {duration: 260, easing: "ease-out"});
+        }
+      }
       var artFilter = filterCss;
       if (artInfo.paperNight && dark) {
         var useSvgNight = syncPaperNightMatrix(preset);
@@ -5943,7 +7051,7 @@
       if (g) {
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, w, h);
-        if (DAY_ONLY_ART_SET[preset]) drawSongPlaceholder(g, w, h, preset, dark);
+        if (PAPER_NIGHT_FALLBACK[preset]) drawSongPlaceholder(g, w, h, preset, dark);
         else if (preset === "ink-koi") drawInkKoiScroll(g, w, h, dark);
         else if (preset === "bamboo-wind") drawBambooScroll(g, w, h, dark);
         else if (preset === "peach-blossom") drawPeachScroll(g, w, h, dark);
@@ -6017,6 +7125,7 @@
             blur: state.blur,
             mode: state.mode,
             fit: state.fit,
+            gentle: state.gentle,
             animated: state.animated
           }
         }
@@ -6053,6 +7162,32 @@
     } catch (e) { /* ignore */ }
   }
 
+  // 临时试看完全独立于已保存的开关、壁纸和输入框皮肤。
+  function clearPreview(redraw) {
+    if (previewTimer) window.clearTimeout(previewTimer);
+    previewTimer = 0;
+    if (!previewPreset) return;
+    previewPreset = "";
+    if (redraw) renderWallpaper(false);
+  }
+
+  function bindArtPreview(card, preset, menu) {
+    function start() {
+      clearPreview(true);
+      if (state.enabled && state.preset !== "custom" && effectivePreset() === preset) return;
+      previewTimer = window.setTimeout(function () {
+        previewTimer = 0;
+        if (destroyed || !card.isConnected || !menu.classList.contains("open") || state.activeTab !== "wallpaper") return;
+        previewPreset = preset;
+        renderWallpaper(false);
+      }, 210);
+    }
+    card.addEventListener("pointerenter", function (e) { if (e.pointerType !== "touch") start(); });
+    card.addEventListener("pointerleave", function () { clearPreview(true); });
+    card.addEventListener("focus", function () { if (card.matches(":focus-visible")) start(); });
+    card.addEventListener("blur", function () { clearPreview(true); });
+  }
+
   function buildWallpaperPane(menu) {
     var pane = document.createElement("div");
     pane.className = "agp-wp-pane" + (state.activeTab === "wallpaper" ? " open" : "");
@@ -6065,18 +7200,36 @@
     tIco.className = "ico";
     tIco.textContent = state.enabled ? "◉" : "○";
     var tTxt = document.createElement("span");
-    tTxt.textContent = state.enabled ? "壁纸已开启（点击关闭）" : "开启背景壁纸";
+    tTxt.textContent = state.enabled ? "壁纸已开启" : "开启背景壁纸";
+    toggleRow.setAttribute("aria-pressed", String(state.enabled));
     toggleRow.appendChild(tIco);
     toggleRow.appendChild(tTxt);
     toggleRow.addEventListener("click", function (e) {
       e.stopPropagation();
       userTouched = true;
       state.enabled = !state.enabled;
-      scheduleRemoteSave();
+      saveConfig();
       renderWallpaper(true);
       enhanceMenu(menu);
     });
-    pane.appendChild(toggleRow);
+    var controls = document.createElement("div");
+    controls.className = "agp-wp-controls";
+    var peek = document.createElement("button");
+    peek.type = "button";
+    peek.className = "agp-wp-btn agp-wp-peek";
+    peek.textContent = "看全景";
+    peek.disabled = !state.enabled;
+    peek.title = "暂时收起面板，查看当前壁纸";
+    peek.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var folded = menu.classList.toggle("agp-wp-folded");
+      peek.textContent = folded ? "返回装扮" : "看全景";
+      peek.title = folded ? "返回壁纸设置" : "暂时收起面板，查看当前壁纸";
+      repositionMenu(menu);
+    });
+    controls.appendChild(toggleRow);
+    controls.appendChild(peek);
+    pane.appendChild(controls);
 
     var sep1 = document.createElement("div");
     sep1.className = "sep";
@@ -6103,10 +7256,26 @@
         var curMeta = PRESET_MAP[effectivePreset()];
         card.title = "自动跟随当前皮肤（当前: " + (curMeta ? curMeta.name : "淡墨山水卷") + "）";
       }
+      var thumbs = window.__AGP_WP_INLINE_ART__;
+      var thumb = p.group === "chinese" && thumbs && thumbs[p.id + (isDark() ? ":dark" : ":light")];
+      if (thumb) {
+        sw = document.createElement("img");
+        sw.alt = "";
+        sw.className = "agp-wp-thumb";
+        sw.src = thumb;
+        card.classList.add("agp-wp-scene");
+        card.title = p.name + " · 悬停预览，点击应用";
+        bindArtPreview(card, p.id, menu);
+      }
+      if (p.id === "follow" && currentSkinId() === "wallpaper-match") {
+        card.disabled = true;
+        card.title = "输入框正在跟随壁纸。在动效皮肤中选择固定样式后可反向跟随。";
+      }
       card.appendChild(sw);
       card.appendChild(lbl);
       card.addEventListener("click", function (e) {
         e.stopPropagation();
+        clearPreview(false);
         if (p.id === "custom" && !state.customUrl) {
           if (fileInputEl) fileInputEl.click();
           return;
@@ -6115,7 +7284,7 @@
         state.preset = p.id;
         if (p.group) state.activeGroup = p.group;
         state.enabled = true;
-        scheduleRemoteSave();
+        saveConfig();
         renderWallpaper(true);
         enhanceMenu(menu);
       });
@@ -6152,24 +7321,52 @@
     }
     pane.appendChild(gtabs);
 
-    // 当前分组下的专属壁纸卡片（标准高度 2×6 一屏完整展示；窗口偏矮 < 700px 时中式自动切换 2 页紧凑分页）
+    // 当前分组下的专属壁纸卡片：16 套中式意境采用 3 页胶囊分页（经典五景 5 / 宋韵六景 6 / 雅韵五景 5），全分辨率恒定紧凑零滚动
     var groupItems = [];
     for (var i = 0; i < THEME_PRESETS.length; i++) {
       if (THEME_PRESETS[i].group === curGroup) groupItems.push(THEME_PRESETS[i]);
     }
-    var useCompactPager = curGroup === "chinese" && groupItems.length > 6 && ((window.innerHeight || 800) < 700);
+    var cnPages = [
+      { id: 0, label: "经典五景", start: 0, end: 5 },
+      { id: 1, label: "宋韵六景", start: 5, end: 11 },
+      { id: 2, label: "雅韵五景", start: 11, end: groupItems.length }
+    ];
+    var useCnPager = curGroup === "chinese" && groupItems.length > 6;
     var showItems = groupItems;
     var pageIdx = 0;
-    if (useCompactPager) {
-      if (state.chinesePage < 0) {
-        var curIdxInCn = -1;
-        for (var ci0 = 0; ci0 < groupItems.length; ci0++) {
-          if (groupItems[ci0].id === curEff) { curIdxInCn = ci0; break; }
+    var curCnPage = -1;
+    if (useCnPager) {
+      for (var ci0 = 0; ci0 < groupItems.length; ci0++) {
+        if (groupItems[ci0].id === curEff) {
+          curCnPage = ci0 < 5 ? 0 : (ci0 < 11 ? 1 : 2);
+          break;
         }
-        state.chinesePage = curIdxInCn >= 5 ? 1 : 0;
       }
-      pageIdx = state.chinesePage ? 1 : 0;
-      showItems = pageIdx === 0 ? groupItems.slice(0, 5) : groupItems.slice(5);
+      if (state.chinesePage < 0 || state.chinesePage > 2) {
+        state.chinesePage = curCnPage >= 0 ? curCnPage : 0;
+      }
+      pageIdx = state.chinesePage;
+      showItems = groupItems.slice(cnPages[pageIdx].start, cnPages[pageIdx].end);
+      var pager = document.createElement("div");
+      pager.className = "agp-wp-pager";
+      for (var pi3 = 0; pi3 < cnPages.length; pi3++) {
+        (function (pg) {
+          var pb = document.createElement("button");
+          pb.type = "button";
+          var hasHere = state.enabled && state.preset !== "custom" && curCnPage === pg.id;
+          pb.className = "agp-wp-pager-btn" + (pageIdx === pg.id ? " active" : "") + (hasHere ? " has-cur" : "");
+          pb.setAttribute("data-wp-pager", String(pg.id));
+          pb.setAttribute("aria-pressed", String(pageIdx === pg.id));
+          pb.textContent = pg.label;
+          pb.addEventListener("click", function (e) {
+            e.stopPropagation();
+            state.chinesePage = pg.id;
+            enhanceMenu(menu);
+          });
+          pager.appendChild(pb);
+        })(cnPages[pi3]);
+      }
+      pane.appendChild(pager);
     }
     var grid = document.createElement("div");
     grid.className = "agp-wp-theme-grid";
@@ -6178,36 +7375,6 @@
       grid.appendChild(createPresetCard(showItems[gi2]));
     }
     pane.appendChild(grid);
-    if (useCompactPager) {
-      var pager = document.createElement("div");
-      pager.className = "agp-wp-pager";
-      var prevBtn = document.createElement("button");
-      prevBtn.type = "button";
-      prevBtn.className = "agp-wp-pager-btn";
-      prevBtn.setAttribute("data-wp-pager", "prev");
-      prevBtn.textContent = "‹";
-      prevBtn.title = "上一页";
-      var pLbl = document.createElement("span");
-      pLbl.className = "agp-wp-pager-lbl";
-      pLbl.textContent = pageIdx === 0 ? "经典五景 1/2" : "宋韵雅景 2/2";
-      var nextBtn = document.createElement("button");
-      nextBtn.type = "button";
-      nextBtn.className = "agp-wp-pager-btn";
-      nextBtn.setAttribute("data-wp-pager", "next");
-      nextBtn.textContent = "›";
-      nextBtn.title = "下一页";
-      function flipPage(e) {
-        e.stopPropagation();
-        state.chinesePage = pageIdx === 0 ? 1 : 0;
-        enhanceMenu(menu);
-      }
-      prevBtn.addEventListener("click", flipPage);
-      nextBtn.addEventListener("click", flipPage);
-      pager.appendChild(prevBtn);
-      pager.appendChild(pLbl);
-      pager.appendChild(nextBtn);
-      pane.appendChild(pager);
-    }
 
     // 3) 上传 / 清除本地图片
     var acts = document.createElement("div");
@@ -6241,21 +7408,23 @@
       });
       acts.appendChild(clrBtn);
     }
-    pane.appendChild(acts);
+    if (state.hasCustom) pane.appendChild(acts);
 
     var sep2 = document.createElement("div");
     sep2.className = "sep";
     pane.appendChild(sep2);
 
     function syncToggleVisual() {
+      peek.disabled = !state.enabled;
+      toggleRow.setAttribute("aria-pressed", String(state.enabled));
       toggleRow.classList.toggle("active", state.enabled);
       tIco.textContent = state.enabled ? "◉" : "○";
-      tTxt.textContent = state.enabled ? "壁纸已开启（点击关闭）" : "开启背景壁纸";
+      tTxt.textContent = state.enabled ? "壁纸已开启" : "开启背景壁纸";
       var wpTabBtn = menu.querySelector(".agp-wp-tab:nth-child(2)");
       if (wpTabBtn) wpTabBtn.classList.toggle("wp-on", state.enabled);
     }
 
-    // 4) 透明度滑块
+    // 4) 壁纸强度滑块
     var opRow = document.createElement("div");
     opRow.className = "agp-wp-slider-row";
     var opVal = document.createElement("span");
@@ -6263,11 +7432,12 @@
     var opHead = document.createElement("div");
     opHead.className = "agp-wp-slider-head";
     var opLbl = document.createElement("span");
-    opLbl.textContent = "壁纸透明度";
+    opLbl.textContent = "壁纸强度";
     opHead.appendChild(opLbl);
     opHead.appendChild(opVal);
     var opInput = document.createElement("input");
     opInput.type = "range";
+    opInput.setAttribute("aria-label", "壁纸强度");
     opInput.min = "5";
     opInput.max = "90";
     opInput.step = "1";
@@ -6285,7 +7455,7 @@
     });
     opInput.addEventListener("change", function (e) {
       e.stopPropagation();
-      scheduleRemoteSave();
+      saveConfig();
     });
     opRow.appendChild(opHead);
     opRow.appendChild(opInput);
@@ -6304,6 +7474,7 @@
     blHead.appendChild(blVal);
     var blInput = document.createElement("input");
     blInput.type = "range";
+    blInput.setAttribute("aria-label", "柔和模糊");
     blInput.min = "0";
     blInput.max = "12";
     blInput.step = "1";
@@ -6321,7 +7492,7 @@
     });
     blInput.addEventListener("change", function (e) {
       e.stopPropagation();
-      scheduleRemoteSave();
+      saveConfig();
     });
     blRow.appendChild(blHead);
     blRow.appendChild(blInput);
@@ -6341,7 +7512,7 @@
           e.stopPropagation();
           userTouched = true;
           state.mode = m[0];
-          scheduleRemoteSave();
+          saveConfig();
           renderWallpaper(true);
           enhanceMenu(menu);
         });
@@ -6350,23 +7521,27 @@
     }
     pane.appendChild(modeSeg);
 
-    // 6.5) 动态意境 vs 静态省电切换（内置 12 套画卷支持，切后台自动休眠）
+    // 6.5) 动态意境 vs 静态省电切换（切后台自动休眠）
     if (!(state.preset === "custom" && state.hasCustom)) {
       var animSeg = document.createElement("div");
       animSeg.className = "agp-wp-seg";
-      var anims = [[true, "动态意境"], [false, "静态省电"]];
+      animSeg.classList.add("agp-wp-motion");
+      var anims = [["normal", "动态意境"], ["gentle", "轻动省电"], ["off", "静态"]];
+      var level = state.animated ? (state.gentle ? "gentle" : "normal") : "off";
       for (var ai = 0; ai < anims.length; ai++) {
         (function (am) {
           var b = document.createElement("button");
           b.type = "button";
-          b.className = (state.animated === am[0]) ? "active" : "";
+          b.className = level === am[0] ? "active" : "";
+          b.setAttribute("aria-pressed", String(level === am[0]));
           b.textContent = am[1];
           b.addEventListener("click", function (e) {
             e.stopPropagation();
             userTouched = true;
-            state.animated = am[0];
-            if (!state.enabled && am[0]) state.enabled = true;
-            scheduleRemoteSave();
+            state.gentle = am[0] === "gentle";
+            state.animated = am[0] !== "off";
+            if (state.animated) state.enabled = true;
+            saveConfig();
             renderWallpaper(false);
             enhanceMenu(menu);
           });
@@ -6391,7 +7566,7 @@
             e.stopPropagation();
             userTouched = true;
             state.fit = ft[0];
-            scheduleRemoteSave();
+            saveConfig();
             renderWallpaper(false);
             enhanceMenu(menu);
           });
@@ -6401,10 +7576,17 @@
       pane.appendChild(fitSeg);
     }
 
-    if (state.statusText) {
+    var statusText = state.statusText;
+    if (!statusText && state.enabled && state.preset !== "custom" && bridgeAssets && isDark()) {
+      var darkKey = effectivePreset() + ":dark";
+      if (PAPER_NIGHT_FALLBACK[effectivePreset()] && !artBlobUrls[darkKey] && bridgeAssets.indexOf(darkKey) < 0) {
+        statusText = "当前使用柔夜效果。重启 Antigravity 后可加载独立夜景。";
+      }
+    }
+    if (statusText) {
       var note = document.createElement("div");
       note.className = "agp-wp-note";
-      note.textContent = state.statusText;
+      note.textContent = statusText;
       pane.appendChild(note);
     }
     return pane;
@@ -6412,6 +7594,8 @@
 
   function enhanceMenu(menu) {
     if (!menu) return;
+    clearPreview(true);
+    menu.classList.remove("agp-wp-folded");
     // 重建面板前记录当前焦点，重建后恢复，避免键盘/点击操作中断
     var focusKey = null;
     var activeEl = document.activeElement;
@@ -6421,6 +7605,7 @@
       else if (activeEl.getAttribute("data-wp-pager")) focusKey = ["data-wp-pager", activeEl.getAttribute("data-wp-pager")];
     }
     menu.classList.add("agp-wp-enhanced");
+    menu.setAttribute("data-wp-dark", isDark() ? "1" : "0");
     // 清理之前注入的标签与壁纸面板（避免重复）
     var oldTabs = menu.querySelector(".agp-wp-tabs");
     if (oldTabs) oldTabs.remove();
@@ -6431,6 +7616,15 @@
     if (head) {
       var titleSpan = head.querySelector("span");
       if (titleSpan) titleSpan.textContent = "视觉装扮";
+    }
+    // 联动皮肤使用宿主原生选择和持久化流程，放在动效页首行以便发现。
+    var matchRow = Array.prototype.find.call(menu.querySelectorAll(".row[role='menuitemradio']"), function (row) {
+      return row.querySelector("span:nth-child(2)") && row.querySelector("span:nth-child(2)").textContent === "跟随壁纸";
+    });
+    if (matchRow) {
+      matchRow.setAttribute("data-wp-match", "1");
+      matchRow.title = "开启中式意境壁纸后，输入框会显示对应的配色和边饰。";
+      if (head && head.nextSibling !== matchRow) menu.insertBefore(matchRow, head.nextSibling);
     }
     var skinNodes = [];
     for (var i = 0; i < menu.children.length; i++) {
@@ -6451,6 +7645,7 @@
 
     function syncVisibility() {
       var showWp = state.activeTab === "wallpaper";
+      if (!showWp) clearPreview(true);
       tSkin.classList.toggle("active", !showWp);
       tWp.classList.toggle("active", showWp);
       for (var j = 0; j < skinNodes.length; j++) {
@@ -6495,8 +7690,14 @@
     var menu = document.querySelector(".agp-skin-menu");
     if (!menu || menu === observedMenu || !window.MutationObserver) return;
     if (menuObs) menuObs.disconnect();
+    clearPreview(true);
     observedMenu = menu;
     menuObs = new MutationObserver(function () {
+      if (!menu.classList.contains("open")) {
+        clearPreview(true);
+        if (menu.classList.contains("agp-wp-folded")) menu.classList.remove("agp-wp-folded");
+        return;
+      }
       if (menu.classList.contains("open") && !menu.querySelector(".agp-wp-tabs")) {
         enhanceMenu(menu);
       }
@@ -6517,6 +7718,7 @@
     state.blur = saved.blur;
     state.mode = saved.mode;
     state.fit = saved.fit;
+    state.gentle = saved.gentle;
     if (typeof saved.animated === "boolean") state.animated = saved.animated;
   }
 
@@ -6548,6 +7750,12 @@
       }, 0);
       return;
     }
+    if (target.closest("[data-wp-match]") && state.preset === "follow") {
+      // 从“壁纸跟随皮肤”反向切换时，把当前画面固定下来，避免双方循环选择。
+      state.preset = effectivePreset();
+      userTouched = true;
+      saveConfig();
+    }
     if (target.closest(".agp-skin-menu .row")) {
       window.setTimeout(checkSkinFollowNow, 0);
       return;
@@ -6562,8 +7770,14 @@
     }
   }, true);
 
+  listen(window, "pointermove", function (e) {
+    if (!fxRaf || !fxState || fxState.preset !== "ink-koi" || e.pointerType !== "mouse" || e.buttons) return;
+    if (e.target && e.target.closest && e.target.closest(".agp-skin-menu, [data-agp-wp-sidebar], [data-testid='agent-input-box']")) return;
+    touchPond(fxState, e.clientX, e.clientY, e.timeStamp);
+  }, { passive: true });
+
   // 窗口失焦时自适应降频至 10fps 节能，重新聚焦瞬间恢复 30fps 流畅渲染
-  listen(window, "blur", function () { winFocused = false; });
+  listen(window, "blur", function () { winFocused = false; clearPreview(true); });
   listen(window, "focus", function () {
     winFocused = true;
     lastFxAt = 0;
@@ -6586,11 +7800,14 @@
     }, 120);
   });
 
-  // 桌面桥就绪时同步磁盘壁纸并清除旧 404 缓存与过期飞行锁以立即拉取 1080P 原画
+  // 桌面桥就绪后重新核对可用的原画档位。
   listen(window, "agp-bridge-ready", function () {
     artGen++;
+    bridgeHydrated = false;
+    bridgeAssets = null;
     artFetching = {};
     artBridgeMiss = {};
+    artRetryKeys = {};
     void hydrateFromBridge();
   });
 
@@ -6613,8 +7830,10 @@
       if (!state.enabled) return;
       var curTheme = isDark() ? "dark" : "light";
       var themeChanged = !rootEl || !rootEl.isConnected || rootEl.getAttribute("data-theme") !== curTheme;
+      var previousBox = lastReadBoxKey;
       var sideChanged = syncLayoutTargets(false) !== lastSideW;
-      if (themeChanged || sideChanged) renderWallpaper(false);
+      if (themeChanged || sideChanged || lastReadBoxKey !== previousBox || (observedInputEl && !observedInputEl.isConnected)) renderWallpaper(false);
+      if (themeChanged) refreshOpenMenu();
     });
   }
 
@@ -6638,6 +7857,7 @@
       void hydrateFromBridge();
     }
     if (!state.enabled) return;
+    retryCurrentArt();
     var domDetached = !rootEl || !rootEl.isConnected || !styleEl || !styleEl.isConnected;
     var sideObserved = Boolean(layoutObs && observedSidebarEl && observedSidebarEl.isConnected && markedSidebarEl === observedSidebarEl);
     if (domDetached || (!sideObserved && syncLayoutTargets(false) !== lastSideW)) {
@@ -6651,6 +7871,10 @@
   var wallpaperApi = {
     listPresets: function () { return THEME_PRESETS.slice(); },
     getEffectivePreset: effectivePreset,
+    getMatchedScene: function () {
+      if (!previewPreset && (!state.enabled || state.preset === "custom")) return "";
+      return effectivePreset();
+    },
     getState: function () { return Object.assign({}, state); },
     getArtStatus: function () { return { key: artActiveKey, source: artActiveSource }; },
     getGlStatus: function () {
@@ -6661,6 +7885,7 @@
     stepFx: function (dt) { stepFxNow(typeof dt === "number" && dt > 0 ? dt : 0.033); },
     setConfig: function (patch) {
       if (!patch || typeof patch !== "object") return;
+      clearPreview(false);
       userTouched = true;
       if (typeof patch.enabled === "boolean") state.enabled = patch.enabled;
       if (typeof patch.preset === "string") state.preset = patch.preset;
@@ -6668,12 +7893,14 @@
       if (patch.blur !== undefined) state.blur = clamp(patch.blur, 0, 20, state.blur);
       if (patch.mode === "blend" || patch.mode === "clear") state.mode = patch.mode;
       if (patch.fit === "cover" || patch.fit === "contain") state.fit = patch.fit;
+      if (typeof patch.gentle === "boolean") state.gentle = patch.gentle;
       if (typeof patch.animated === "boolean") state.animated = patch.animated;
-      scheduleRemoteSave();
+      saveConfig();
       renderWallpaper(true);
     },
     destroy: function () {
       destroyed = true;
+      clearPreview(false);
       stopFxLoop();
       cleanups.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
       cleanups = [];
@@ -6681,13 +7908,12 @@
       if (menuObs) { menuObs.disconnect(); menuObs = null; }
       if (layoutObs) { layoutObs.disconnect(); layoutObs = null; }
       observedSidebarEl = null;
+      observedInputEl = null;
       observedMenu = null;
       window.clearInterval(syncIv);
       if (clickLayoutTimer) { window.clearTimeout(clickLayoutTimer); clickLayoutTimer = 0; }
       if (resizeTimer) { window.clearTimeout(resizeTimer); resizeTimer = 0; }
-      if (saveTimer) { window.clearTimeout(saveTimer); saveTimer = 0; }
       if (statusTimer) { window.clearTimeout(statusTimer); statusTimer = 0; }
-      if (artPrecacheTimer) { window.clearTimeout(artPrecacheTimer); artPrecacheTimer = 0; }
       if (themeCheckRaf) { window.cancelAnimationFrame(themeCheckRaf); themeCheckRaf = 0; }
       fxState = null;
       fxCtx2d = null;

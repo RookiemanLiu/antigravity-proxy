@@ -1,16 +1,17 @@
 ﻿<#
 .SYNOPSIS
-    将自定义输入框皮肤（5 套）与全皮肤配套背景壁纸引擎（内置全部 12 套皮肤专属画卷 + 皮肤联动 + 本地图片持久化）
+    将自定义输入框皮肤（6 套）与背景壁纸引擎（含中式十六景、皮肤联动与本地图片持久化）
     幂等合并到 Antigravity 桌面插件 antigravity-proxy-monitor。
 .DESCRIPTION
     管理 4 个插件文件（均支持重复运行幂等更新与 -Remove 一键无损还原）：
       1. shared/wallpaper-store.js  ：桌面数据桥壁纸本地持久化模块（仅桌面端，锁死存储目录 + 图片魔数校验 + Windows 写重试）
       2. shared/summaryBridge.js    ：挂载 /v1/wallpaper 与 /v1/wallpaper/image 路由（并巡检 2.40+ HTTP Origin 兼容性）
       3. media/summary-page.js      ：在 window.__agpSummary 上暴露受限 wallpaperFetch 代理（不外泄 token）
-      4. media/input-skins.js       ：合并 5 套自定义皮肤 + 全 12 套皮肤专属画卷与本地自定义壁纸引擎
+      4. media/input-skins.js       ：合并 6 套自定义皮肤与背景壁纸引擎
+    - 新检出后在 custom-skins 下执行 npm ci 安装 esbuild。仅安装皮肤时压缩本项目脚本，运行和卸载不需要它。
     - 首次修改前自动备份原版文件至 %LOCALAPPDATA%\antigravity-proxy\local-patch-backup\；
     - 每个文件写入前均通过 node --check 语法校验与体积上限校验（< 1 MB），并原子替换；
-    - 合并完成后默认轻触 i18n-pref.json 的修改时间以触发主进程钩子热重注入（皮肤、12 套画卷与预览立即可用；
+    - 合并完成后默认轻触 i18n-pref.json 的修改时间以触发主进程钩子热重注入（皮肤与画卷预览立即可用；
       若需开启本地图片跨重启持久化保存，仅需重启一次 Antigravity 桌面版让后台插件加载新版 summaryBridge.js）。
 #>
 [CmdletBinding()]
@@ -98,6 +99,21 @@ foreach ($reqFile in @($skinsTarget, $summaryTarget, $bridgeTarget)) {
     if (-not (Test-Path -LiteralPath $reqFile -PathType Leaf)) {
         throw "未找到插件目标文件: $reqFile"
     }
+}
+
+# 桌面端独立加载皮肤，脚本上限 1 MiB。只压缩自定义代码，保留宿主原文和卸载锚点。
+if (-not $Remove) {
+    $compiler = Join-Path $PSScriptRoot 'node_modules\.bin\esbuild.cmd'
+    if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
+        throw "缺少皮肤构建依赖，请在 $PSScriptRoot 下执行 npm ci"
+    }
+    function Get-CompactSkinScript([string]$Name) {
+        $code = & $compiler (Join-Path $PSScriptRoot $Name) --minify --target=es2020 --charset=ascii --legal-comments=inline --log-level=error
+        if ($LASTEXITCODE -ne 0 -or -not $code) { throw "压缩 $Name 失败" }
+        return ($code -join "`n").Trim()
+    }
+    $skinsCode = Get-CompactSkinScript 'chinese-skins.js'
+    $wpCode = Get-CompactSkinScript 'chinese-wallpaper.js'
 }
 
 # ==============================================================================
@@ -230,7 +246,7 @@ if ($Remove) {
     $verRe = [regex]'const VERSION = "([^"]+)";'
     $verMatch = $verRe.Match($spClean)
     if (-not $verMatch.Success) { throw "在 summary-page.js 中未找到 const VERSION 声明" }
-    $verReplacement = 'const VERSION = "' + $verMatch.Groups[1].Value + '-wp7"; ' + $spVerTag
+    $verReplacement = 'const VERSION = "' + $verMatch.Groups[1].Value + '-wp10"; ' + $spVerTag
     $spNext = $spClean.Remove($verMatch.Index, $verMatch.Length).Insert($verMatch.Index, $verReplacement)
 
     # 3.1.5 精准锁定左下角「设置」锚点：既防止左侧对话标题含「设置」误认漂移，又兼容 v2.6.23 隐藏原生按钮后的代理点击
@@ -290,7 +306,7 @@ if ($Remove) {
     $apiCode = @'
     /* === AGP_CUSTOM_WALLPAPER_API_START === */
     wallpaperFetch: async (wpPath, opts = {}) => {
-      const WP_ALLOWED_RE = /^\/v1\/wallpaper(?:\/image|\/asset\?id=(?:(?:ink-wash|ink-koi|bamboo-wind|peach-blossom|rain-ripple)&theme=(?:light|dark|mask)|(?:plum-snow|celadon-tea|orchid-pavilion|autumn-egret|pine-moon|suzhou-garden)&theme=(?:light|mask)|star-symphony&theme=(?:light|dark)|sprites&theme=(?:koi|nature|birds)))?$/;
+      const WP_ALLOWED_RE = /^\/v1\/wallpaper(?:\/image|\/asset\?id=(?:(?:ink-wash|ink-koi|bamboo-wind|peach-blossom|rain-ripple|plum-snow|celadon-tea|orchid-pavilion|autumn-egret|pine-moon|suzhou-garden|wisteria-courtyard|ginkgo-bell|persimmon-eaves|cloud-terrace|osmanthus-moon)&theme=(?:(?:light|dark)(?:-4k)?|mask)|star-symphony&theme=(?:light|dark)|sprites&theme=(?:koi|nature|birds|ginkgo|autumn)))?$/;
       if (typeof wpPath !== "string" || !WP_ALLOWED_RE.test(wpPath)) return { ok: false, status: 403 };
       const b = state.bridges[state.bridgeIdx] || state.bridges[0];
       if (!b) return { ok: false, status: 503 };
@@ -300,6 +316,7 @@ if ($Remove) {
       if (method === "POST") {
         headers["content-type"] = "application/json";
         init.body = JSON.stringify(opts && opts.body !== undefined ? opts.body : {});
+        if (opts.keepalive && opts.body && !opts.body.dataUrl) init.keepalive = true;
       }
       try {
         const resp = await fetch(`http://127.0.0.1:${b.port}${wpPath}`, init);
@@ -320,7 +337,7 @@ $spBytes = Write-CheckedJs -Path $summaryTarget -Content $spNext -MaxBytes (1024
 Write-Host ("[完成] 已更新 {0} ({1:N1} KB)" -f $summaryTarget, ($spBytes / 1024.0)) -ForegroundColor Green
 
 # ==============================================================================
-# 4) media/input-skins.js（5 套自定义皮肤 + 中式画卷与自定义壁纸引擎）
+# 4) media/input-skins.js（6 套自定义皮肤 + 中式画卷与自定义壁纸引擎）
 # ==============================================================================
 $skinStart = '  /* === AGP_CUSTOM_CHINESE_SKINS_START === */'
 $skinEnd   = '  /* === AGP_CUSTOM_CHINESE_SKINS_END === */'
@@ -337,26 +354,23 @@ Ensure-Backup -BackupName 'input-skins.js.orig' -RawContent $skRaw -IsClean (-no
 $skClean = [regex]::Replace($skRaw, '(?:\r?\n)*[ \t]*' + [regex]::Escape($skinStart.Trim()) + '[\s\S]*?' + [regex]::Escape($skinEnd.Trim()) + '[ \t]*(?:\r?\n)*', "`r`n`r`n")
 $skClean = [regex]::Replace($skClean, '(?:\r?\n)*[ \t]*' + [regex]::Escape($artStart) + '[\s\S]*?' + [regex]::Escape($artEnd) + '[ \t]*(?:\r?\n)*', "`r`n")
 $skClean = [regex]::Replace($skClean, '(?:\r?\n)*[ \t]*' + [regex]::Escape($wpStart) + '[\s\S]*?' + [regex]::Escape($wpEnd) + '[ \t]*(?:\r?\n)*', "`r`n")
+# 矮屏会出现菜单内部滚动。只在宿主页面滚动时关闭面板，移除补丁时还原监听。
+$originalScroll = 'listen(window, "scroll", close, true);'
+$menuScroll = 'listen(window, "scroll", function (e) { if (e.target === window || !menu.contains(e.target)) close(); }, true); /* AGP_WP_MENU_SCROLL */'
+$skClean = $skClean.Replace($menuScroll, $originalScroll)
 $skClean = $skClean.TrimEnd() + "`r`n"
 
 if ($Remove) {
     $skNext = $skClean
     Write-Host "[移除] 已剥离自定义中式皮肤块与壁纸引擎块" -ForegroundColor Yellow
 } else {
-    $skinsSrc = Join-Path $PSScriptRoot 'chinese-skins.js'
     $artSrc   = Join-Path $PSScriptRoot 'wallpapers\inline-art-bundle.js'
-    $wpSrc    = Join-Path $PSScriptRoot 'chinese-wallpaper.js'
-    if (-not (Test-Path -LiteralPath $skinsSrc -PathType Leaf)) { throw "未找到自定义皮肤源码: $skinsSrc" }
-    if (-not (Test-Path -LiteralPath $wpSrc -PathType Leaf))    { throw "未找到自定义壁纸源码: $wpSrc" }
 
     $anchorIdx = $skClean.IndexOf($skinAnchor)
     if ($anchorIdx -lt 0) { throw "在 $skinsTarget 中未找到挂载锚点: $skinAnchor" }
 
-    $skinsCode = [IO.File]::ReadAllText($skinsSrc, [Text.Encoding]::UTF8).Trim()
-    $wpCode    = [IO.File]::ReadAllText($wpSrc, [Text.Encoding]::UTF8).Trim()
-
     $skinBlock = "`r`n$skinStart`r`n$skinsCode`r`n$skinEnd`r`n`r`n"
-    $skNext = $skClean.Insert($anchorIdx, $skinBlock)
+    $skNext = $skClean.Insert($anchorIdx, $skinBlock).Replace($originalScroll, $menuScroll)
     if (Test-Path -LiteralPath $artSrc -PathType Leaf) {
         $artCode = [IO.File]::ReadAllText($artSrc, [Text.Encoding]::UTF8).Trim()
         if ($artCode.Length -gt 0) {
